@@ -5,8 +5,10 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"math"
 	"net/http"
@@ -641,28 +643,70 @@ func (a *productAPI) createSession(c *gin.Context) {
 }
 
 func (a *productAPI) updateSession(c *gin.Context) {
-	var request struct {
-		Status            string                  `json:"status"`
-		ManualCycles      *int                    `json:"manual_cycles"`
-		ManualRepetitions *int                    `json:"manual_repetitions"`
-		ElapsedSeconds    int                     `json:"elapsed_seconds"`
-		PostureSummary    *product.PostureSummary `json:"posture_summary"`
+	type postureSummaryRequest struct {
+		GoodAlignmentSeconds   *int    `json:"good_alignment_seconds"`
+		NeedsAdjustmentSeconds *int    `json:"needs_adjustment_seconds"`
+		UnassessedSeconds      *int    `json:"unassessed_seconds"`
+		AlertCount             *int    `json:"alert_count"`
+		BreakCount             *int    `json:"break_count"`
+		FramingMode            *string `json:"framing_mode"`
+		MethodVersion          *string `json:"method_version"`
 	}
-	if err := c.ShouldBindJSON(&request); err != nil || !oneOf(request.Status, "active", "completed", "stopped") || (request.ManualCycles == nil && request.ManualRepetitions == nil) || request.ElapsedSeconds < 0 || request.ElapsedSeconds > 86400 {
+	var request struct {
+		Status            string                 `json:"status"`
+		ManualCycles      *int                   `json:"manual_cycles"`
+		ManualRepetitions *int                   `json:"manual_repetitions"`
+		ElapsedSeconds    *int                   `json:"elapsed_seconds"`
+		PostureSummary    *postureSummaryRequest `json:"posture_summary"`
+	}
+	var payload json.RawMessage
+	decoder := json.NewDecoder(c.Request.Body)
+	if err := decoder.Decode(&payload); err != nil || decoder.Decode(&struct{}{}) != io.EOF || json.Unmarshal(payload, &request) != nil || !oneOf(request.Status, "active", "completed", "stopped") || (request.ManualCycles == nil && request.ManualRepetitions == nil) || request.ElapsedSeconds == nil || *request.ElapsedSeconds < 0 || *request.ElapsedSeconds > 86400 {
 		writeError(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", "Session values are outside the accepted range.")
 		return
 	}
+	exactObject := func(raw json.RawMessage, allowed ...string) (map[string]json.RawMessage, bool) {
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &fields); err != nil {
+			return nil, false
+		}
+		for field := range fields {
+			if !oneOf(field, allowed...) {
+				return nil, false
+			}
+		}
+		return fields, true
+	}
+	fields, valid := exactObject(payload, "status", "manual_cycles", "manual_repetitions", "elapsed_seconds", "posture_summary")
+	if !valid {
+		writeError(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", "Session values are outside the accepted range.")
+		return
+	}
+	var postureSummary *product.PostureSummary
 	if ps := request.PostureSummary; ps != nil {
-		if ps.GoodAlignmentSeconds < 0 || ps.GoodAlignmentSeconds > 86400 ||
-			ps.NeedsAdjustmentSeconds < 0 || ps.NeedsAdjustmentSeconds > 86400 ||
-			ps.UnassessedSeconds < 0 || ps.UnassessedSeconds > 86400 ||
-			ps.AlertCount < 0 || ps.AlertCount > 10000 ||
-			ps.BreakCount < 0 || ps.BreakCount > 1000 ||
-			!oneOf(ps.FramingMode, "upper_body", "full_torso") ||
-			ps.MethodVersion != "seated-baseline-v1" ||
-			ps.GoodAlignmentSeconds+ps.NeedsAdjustmentSeconds+ps.UnassessedSeconds > request.ElapsedSeconds {
+		_, valid := exactObject(fields["posture_summary"], "good_alignment_seconds", "needs_adjustment_seconds", "unassessed_seconds", "alert_count", "break_count", "framing_mode", "method_version")
+		if !valid || ps.GoodAlignmentSeconds == nil || ps.NeedsAdjustmentSeconds == nil ||
+			ps.UnassessedSeconds == nil || ps.AlertCount == nil || ps.BreakCount == nil ||
+			ps.FramingMode == nil || ps.MethodVersion == nil ||
+			*ps.GoodAlignmentSeconds < 0 || *ps.GoodAlignmentSeconds > 86400 ||
+			*ps.NeedsAdjustmentSeconds < 0 || *ps.NeedsAdjustmentSeconds > 86400 ||
+			*ps.UnassessedSeconds < 0 || *ps.UnassessedSeconds > 86400 ||
+			*ps.AlertCount < 0 || *ps.AlertCount > 10000 ||
+			*ps.BreakCount < 0 || *ps.BreakCount > 1000 ||
+			!oneOf(*ps.FramingMode, "upper_body", "full_torso") ||
+			*ps.MethodVersion != "seated-baseline-v1" ||
+			*ps.GoodAlignmentSeconds+*ps.NeedsAdjustmentSeconds+*ps.UnassessedSeconds > *request.ElapsedSeconds {
 			writeError(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", "Posture summary values are outside the accepted range.")
 			return
+		}
+		postureSummary = &product.PostureSummary{
+			GoodAlignmentSeconds:   *ps.GoodAlignmentSeconds,
+			NeedsAdjustmentSeconds: *ps.NeedsAdjustmentSeconds,
+			UnassessedSeconds:      *ps.UnassessedSeconds,
+			AlertCount:             *ps.AlertCount,
+			BreakCount:             *ps.BreakCount,
+			FramingMode:            *ps.FramingMode,
+			MethodVersion:          *ps.MethodVersion,
 		}
 	}
 	manualCycles := 0
@@ -699,8 +743,8 @@ func (a *productAPI) updateSession(c *gin.Context) {
 		Status:            request.Status,
 		ManualCycles:      manualCycles,
 		ManualRepetitions: manualCycles,
-		ElapsedSeconds:    request.ElapsedSeconds,
-		PostureSummary:    request.PostureSummary,
+		ElapsedSeconds:    *request.ElapsedSeconds,
+		PostureSummary:    postureSummary,
 	})
 	if errors.Is(err, product.ErrNotFound) {
 		writeError(c, http.StatusNotFound, "SESSION_NOT_FOUND", "The session was not found.")
