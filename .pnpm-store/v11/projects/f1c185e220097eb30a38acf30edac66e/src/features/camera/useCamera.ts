@@ -82,12 +82,18 @@ export function useCamera() {
 
     const video = videoRef.current
     const stream = streamRef.current
+    const generation = generationRef.current
     if (!video || !stream || video.srcObject === stream) return
 
     let cancelled = false
     video.srcObject = stream
     void video.play().catch(() => {
-      if (cancelled) return
+      if (
+        cancelled ||
+        generation !== generationRef.current ||
+        streamRef.current !== stream
+      )
+        return
       releaseStream()
       setState('error')
     })

@@ -73,6 +73,9 @@ export function LiveSessionPage() {
   const [saveError, setSaveError] = useState(false)
   const [isFinishing, setIsFinishing] = useState(false)
   const [finishRequested, setFinishRequested] = useState(false)
+  const [poseFailure, setPoseFailure] = useState<
+    'error' | 'unavailable' | null
+  >(null)
   const finishPayloadRef = useRef<Parameters<typeof updateSession>[1] | null>(
     null
   )
@@ -149,6 +152,18 @@ export function LiveSessionPage() {
     'seated-posture-demo',
     createMediaPipePoseAdapter
   )
+
+  useEffect(() => {
+    if (
+      camera.state === 'ready' &&
+      !monitoringSuspended &&
+      poseFailure === null &&
+      (pose.status === 'error' || pose.status === 'unavailable')
+    ) {
+      setPoseFailure(pose.status)
+      stopCamera()
+    }
+  }, [camera.state, monitoringSuspended, pose.status, poseFailure, stopCamera])
 
   const monitor = usePostureMonitor(pose, monitoringSuspended)
 
@@ -255,7 +270,11 @@ export function LiveSessionPage() {
   if (session.isLoading) return <QueryLoading />
   if (session.isError) return <QueryError retry={() => session.refetch()} />
 
-  const technicalStatus = getTechnicalStatus(camera.state, pose.status, paused)
+  const technicalStatus = getTechnicalStatus(
+    camera.state,
+    poseFailure ?? pose.status,
+    paused
+  )
   const canCalibrate =
     camera.state === 'ready' && pose.status === 'ready' && !paused
 
@@ -463,9 +482,12 @@ export function LiveSessionPage() {
             )}
             <CameraStateOverlay
               camera={camera.state}
-              onStartCamera={() => void camera.start()}
+              onStartCamera={() => {
+                setPoseFailure(null)
+                void camera.start()
+              }}
               paused={paused}
-              pose={pose.status}
+              pose={poseFailure ?? pose.status}
             />
           </div>
 
@@ -782,7 +804,7 @@ function getTechnicalStatus(
   paused: boolean
 ): TechnicalStatus {
   if (paused) return { messageKey: 'session.posePaused', tone: 'neutral' }
-  if (camera === 'idle')
+  if (camera === 'idle' && pose !== 'error' && pose !== 'unavailable')
     return { messageKey: 'session.poseIdle', tone: 'neutral' }
   if (camera === 'requesting') {
     return { messageKey: 'session.cameraRequesting', tone: 'neutral' }
@@ -836,7 +858,7 @@ function CameraStateOverlay({
     )
   }
 
-  if (camera === 'idle') {
+  if (camera === 'idle' && pose !== 'error' && pose !== 'unavailable') {
     return (
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-slate-950 p-6 text-center text-white">
         <Camera aria-hidden="true" size={36} />
@@ -867,17 +889,29 @@ function CameraStateOverlay({
     )
   }
 
-  if (camera === 'denied' || camera === 'unsupported' || camera === 'error') {
+  if (
+    camera === 'denied' ||
+    camera === 'unsupported' ||
+    camera === 'error' ||
+    pose === 'error' ||
+    pose === 'unavailable'
+  ) {
     const message =
       camera === 'denied'
         ? t('session.cameraDenied')
         : camera === 'unsupported'
           ? t('session.cameraUnsupported')
-          : t('session.cameraError')
+          : camera === 'error'
+            ? t('session.cameraError')
+            : pose === 'error'
+              ? t('session.poseError')
+              : t('session.poseUnavailable')
     return (
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-slate-950/85 p-6 text-center text-white backdrop-blur-sm">
         <MonitorOff aria-hidden="true" size={32} />
-        <p className="font-medium">{message}</p>
+        <p className="font-medium" role="alert">
+          {message}
+        </p>
         {camera !== 'unsupported' && (
           <button
             className="kg-button-primary"

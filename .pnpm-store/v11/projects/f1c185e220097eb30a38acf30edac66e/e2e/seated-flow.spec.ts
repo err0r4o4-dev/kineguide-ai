@@ -17,7 +17,14 @@ async function installFixtures(page: Page) {
   const savedPayloads: unknown[] = []
   await page.addInitScript(() => {
     let calls = 0
+    const streams: MediaStream[] = []
     Object.defineProperty(window, '__cameraCalls', { get: () => calls })
+    Object.defineProperty(window, '__cameraTrackStates', {
+      get: () =>
+        streams.flatMap((stream) =>
+          stream.getTracks().map((track) => track.readyState)
+        )
+    })
     Object.defineProperty(navigator, 'mediaDevices', {
       configurable: true,
       value: {
@@ -27,7 +34,9 @@ async function installFixtures(page: Page) {
           const canvas = document.createElement('canvas')
           canvas.width = 640
           canvas.height = 480
-          return canvas.captureStream(5)
+          const stream = canvas.captureStream(5)
+          streams.push(stream)
+          return stream
         }
       }
     })
@@ -172,8 +181,10 @@ test('explicit camera start, denial and retry, and save failure and retry preser
   await page.getByRole('button', { name: 'จบเซสชัน' }).click()
   await expect(page.getByRole('alert')).toContainText('บันทึกเซสชันไม่สำเร็จ')
   expect(savedPayloads).toHaveLength(1)
-  expect(savedPayloads[0]).toMatchObject({
+  expect(savedPayloads[0]).toEqual({
     status: 'completed',
+    elapsed_seconds: expect.any(Number),
+    manual_cycles: 0,
     posture_summary: null
   })
   await page
@@ -185,11 +196,71 @@ test('explicit camera start, denial and retry, and save failure and retry preser
     page.getByText('ไม่มีผลวิเคราะห์การนั่งสำหรับเซสชันนี้')
   ).toBeVisible()
   expect(savedPayloads).toHaveLength(2)
-  expect(savedPayloads[1]).toMatchObject({
+  expect(savedPayloads[1]).toEqual({
     status: 'completed',
+    elapsed_seconds: expect.any(Number),
+    manual_cycles: 0,
     posture_summary: null
   })
 })
+
+for (const width of [320, 360, 390, 768, 1024, 1440]) {
+  test(
+    'model failure releases tracks and permits keyboard retry at ' +
+      width +
+      'px',
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await installFixtures(page)
+      const payloadDestinations: string[] = []
+      page.on('request', (request) => {
+        if (request.postDataBuffer()?.length) {
+          payloadDestinations.push(new URL(request.url()).pathname)
+        }
+      })
+      await page.goto('/app/sessions/' + id + '/live')
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '200%'
+      })
+      const start = page.getByRole('button', {
+        name: 'เปิดกล้องสำหรับโหมดนั่ง'
+      })
+      await start.click()
+      await expect(page.getByRole('alert')).toContainText(
+        'ไม่ได้รับสิทธิ์ใช้งานกล้อง'
+      )
+      await start.click()
+      await expect(page.getByRole('alert')).toContainText(
+        'การตรวจจับจุดอ้างอิงขัดข้อง'
+      )
+      const trackStates = () =>
+        page.evaluate(
+          () =>
+            (window as unknown as { __cameraTrackStates: string[] })
+              .__cameraTrackStates
+        )
+      await expect.poll(trackStates).toEqual(['ended'])
+      await start.focus()
+      await expect(start).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect.poll(() => cameraCalls(page)).toBe(3)
+      await expect(page.getByRole('alert')).toContainText(
+        'การตรวจจับจุดอ้างอิงขัดข้อง'
+      )
+      await expect.poll(trackStates).toEqual(['ended', 'ended'])
+      const bounds = await start.boundingBox()
+      expect(bounds).not.toBeNull()
+      expect(bounds!.x).toBeGreaterThanOrEqual(0)
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width)
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth
+        )
+      ).toBe(true)
+      expect(payloadDestinations).toEqual([])
+    }
+  )
+}
 
 test('continues monitoring when the page is hidden after opt-in', async ({
   page

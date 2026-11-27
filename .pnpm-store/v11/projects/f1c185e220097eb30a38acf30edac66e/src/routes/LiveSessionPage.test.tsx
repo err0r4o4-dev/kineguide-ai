@@ -210,6 +210,39 @@ describe('LiveSessionPage', () => {
     expect(start).toHaveBeenCalledOnce()
   })
 
+  it.each(['error', 'unavailable'] as const)(
+    'releases the camera and keeps retry available after pose %s',
+    async (status) => {
+      await i18n.changeLanguage('en')
+      const controls = vi.mocked(camera.useCamera)()
+      vi.mocked(poseTracking.usePoseTracking).mockReturnValue(
+        poseSnapshot(status)
+      )
+      const user = userEvent.setup()
+      const view = renderRoute()
+      await screen.findByRole('button', { name: i18n.t('session.pause') })
+      expect(controls.stop).toHaveBeenCalledOnce()
+
+      vi.mocked(camera.useCamera).mockReturnValue({
+        ...controls,
+        state: 'idle'
+      })
+      vi.mocked(poseTracking.usePoseTracking).mockReturnValue(
+        poseSnapshot('idle')
+      )
+      view.refresh()
+      const message = i18n.t(
+        status === 'error' ? 'session.poseError' : 'session.poseUnavailable'
+      )
+      expect(screen.getAllByText(message).length).toBeGreaterThan(0)
+      await user.click(
+        screen.getByRole('button', { name: i18n.t('session.startCamera') })
+      )
+      expect(controls.start).toHaveBeenCalledOnce()
+      expect(screen.queryByText(message)).not.toBeInTheDocument()
+    }
+  )
+
   it('explains when camera access is unsupported', async () => {
     await i18n.changeLanguage('th')
     vi.mocked(camera.useCamera).mockReturnValue({
