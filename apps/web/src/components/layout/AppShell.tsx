@@ -34,6 +34,8 @@ const links: ReadonlyArray<{
 
 export function AppShell() {
   const [open, setOpen] = useState(false)
+  const [backgroundMonitoringEnabled, setBackgroundMonitoringEnabled] =
+    useState(false)
   const [pageError, setPageError] = useState<AppShellPageError | null>(null)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
   const location = useLocation()
@@ -147,7 +149,12 @@ export function AppShell() {
               {t('common.skip')}
             </a>
             <div className="kg-content-width" id="page-content">
-              <Outlet />
+              <Outlet
+                context={{
+                  backgroundMonitoringEnabled,
+                  setBackgroundMonitoringEnabled
+                }}
+              />
             </div>
           </main>
         </div>

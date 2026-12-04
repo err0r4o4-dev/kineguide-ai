@@ -25,6 +25,7 @@ import { QueryError, QueryLoading } from '@/components/QueryState'
 import { SafetyNotice } from '@/components/SafetyNotice'
 import { useCamera, type CameraState } from '@/features/camera/useCamera'
 import { SessionClock } from '@/features/monitor/sessionClock'
+import { useMonitoringPreference } from '@/features/monitor/useMonitoringPreference'
 import { useSoundAlertPreferences } from '@/features/notifications/soundAlertPreferences'
 import {
   getCalibrationFailureReasonKey,
@@ -67,8 +68,7 @@ export function LiveSessionPage() {
     clockRef.current = new SessionClock(0, performance.now())
   const [paused, setPaused] = useState(false)
   const [hidden, setHidden] = useState(() => document.hidden)
-  const [backgroundMonitoringEnabled, setBackgroundMonitoringEnabled] =
-    useState(false)
+  const { backgroundMonitoringEnabled } = useMonitoringPreference()
   const [syncedInitial, setSyncedInitial] = useState(false)
   const [saveError, setSaveError] = useState(false)
   const [isFinishing, setIsFinishing] = useState(false)
@@ -277,13 +277,19 @@ export function LiveSessionPage() {
   )
   const canCalibrate =
     camera.state === 'ready' && pose.status === 'ready' && !paused
+  const sessionTitle =
+    monitor.calibrationState.status === 'calibrated'
+      ? 'session.live'
+      : monitor.calibrationState.status === 'calibrating'
+        ? 'session.calibratingTitle'
+        : 'session.prepareTitle'
 
   return (
     <div className="mx-auto max-w-[82rem] pb-4">
       <header className="flex flex-col gap-5 rounded-[var(--radius-feature)] border border-emerald-950/10 bg-[var(--color-kg-night)] p-5 text-white shadow-[var(--shadow-floating)] sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div>
           <h1 className="text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
-            {t('session.live')}
+            {t(sessionTitle)}
           </h1>
           <p className="mt-2 flex items-center gap-2 text-sm text-white/70">
             <span className="size-2.5 rounded-full bg-[var(--color-kg-accent)] shadow-[0_0_0_5px_rgb(223_243_108_/_0.10)]" />
@@ -346,42 +352,6 @@ export function LiveSessionPage() {
           </button>
         </div>
       </header>
-
-      <section
-        aria-labelledby="background-monitoring-title"
-        className="mt-4 rounded-2xl border border-teal-200 bg-teal-50/70 p-4 text-teal-950"
-      >
-        <div className="flex items-start gap-3">
-          <Eye aria-hidden="true" className="mt-0.5 shrink-0" size={20} />
-          <div className="min-w-0">
-            <h2 className="font-bold" id="background-monitoring-title">
-              {t('session.backgroundMonitoringTitle')}
-            </h2>
-            <p
-              className="mt-1 text-sm leading-6 text-teal-900"
-              id="background-monitoring-description"
-            >
-              {t('session.backgroundMonitoringBody')}
-            </p>
-            <label className="kg-check mt-3">
-              <input
-                aria-describedby="background-monitoring-description"
-                checked={backgroundMonitoringEnabled}
-                onChange={(event) =>
-                  setBackgroundMonitoringEnabled(event.target.checked)
-                }
-                type="checkbox"
-              />
-              <span>{t('session.backgroundMonitoringEnable')}</span>
-            </label>
-            {backgroundMonitoringEnabled && (
-              <p className="mt-2 text-xs leading-5 text-teal-900" role="status">
-                {t('session.backgroundMonitoringStatus')}
-              </p>
-            )}
-          </div>
-        </div>
-      </section>
 
       {/* Break reminder banner */}
       {breakDue && (
@@ -497,7 +467,12 @@ export function LiveSessionPage() {
               className="mt-0.5 shrink-0"
               size={20}
             />
-            <p>{t('session.posePrivacy')}</p>
+            <div className="min-w-0 space-y-2">
+              <p>{t('session.posePrivacy')}</p>
+              {backgroundMonitoringEnabled && (
+                <p>{t('session.backgroundMonitoringStatus')}</p>
+              )}
+            </div>
           </div>
         </div>
 

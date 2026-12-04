@@ -504,15 +504,13 @@ const th = {
       eyeShoulderDistanceRatio:
         'สังเกตเห็นการโน้มศีรษะ/ลำตัวต่อเนื่องจาก Baseline'
     },
-    live: 'ติดตามขณะนั่งแบบเรียลไทม์',
+    prepareTitle: 'เตรียมการตรวจท่านั่ง',
+    calibratingTitle: 'กำลังปรับเทียบท่าอ้างอิง',
+    live: 'กำลังตรวจท่านั่ง',
     technicalOnly: 'โหมดนั่งเชิงเทคนิค ไม่ใช่การประเมินทางคลินิก',
     timer: 'ระยะเวลา',
-    backgroundMonitoringTitle: 'การตรวจต่อเมื่อซ่อนหน้า',
-    backgroundMonitoringBody:
-      'เปิดตัวเลือกนี้เพื่อพยายามตรวจต่อเมื่อสลับแท็บ ย่อหน้าต่าง หรือใช้แอป KineGuide ร่วมกับโปรแกรมอื่น กล้องยังทำงานอยู่และเบราว์เซอร์อาจลดความถี่การประมวลผล',
-    backgroundMonitoringEnable: 'ตรวจต่อเมื่อซ่อนหน้า',
     backgroundMonitoringStatus:
-      'เปิดอยู่ — เฟรมกล้องยังประมวลผลในอุปกรณ์นี้ และอาจมีความล่าช้าเมื่อหน้าไม่อยู่เบื้องหน้า',
+      'เปิดการตรวจเบื้องหลังอยู่ กล้องอาจยังทำงานเมื่อซ่อนแท็บ กดพักการตรวจจับเพื่อปิดกล้อง',
     pause: 'พักการตรวจจับ',
     resume: 'ตรวจจับต่อ',
     finish: 'จบเซสชัน',
@@ -759,6 +757,10 @@ const th = {
     privacySettings: 'ตั้งค่าและความเป็นส่วนตัว'
   },
   settings: {
+    backgroundMonitoringTitle: 'การตรวจท่านั่งเบื้องหลัง',
+    backgroundMonitoringEnable: 'ตรวจท่านั่งต่อเมื่อซ่อนแท็บ',
+    backgroundMonitoringBody:
+      'เมื่อเปิดใช้ กล้องอาจยังทำงานหลังสลับแท็บหรือย่อหน้าต่าง เบราว์เซอร์อาจประมวลผลช้าลงหรือหยุดชั่วคราว การตั้งค่านี้จะปิดเมื่อโหลดแอปใหม่',
     eyebrow: 'ตั้งค่าและความเป็นส่วนตัว',
     title: 'ตั้งค่าและความเป็นส่วนตัว',
     language: 'ภาษาและการแสดงผล',
@@ -872,7 +874,7 @@ const th = {
       background: {
         question: 'สลับแท็บแล้วยังติดตามต่อหรือไม่?',
         answer:
-          'ได้เมื่อเปิดตัวเลือกตรวจต่อเมื่อซ่อนหน้าในเซสชัน ระบบจะพยายามทำงานต่อเมื่อสลับแท็บ ย่อหน้าต่าง หรือใช้ PWA แต่เบราว์เซอร์อาจลดความถี่หรือหยุดงานเบื้องหลัง จึงไม่รับประกันการตรวจแบบเรียลไทม์ และการปิดแท็บหรือปิดเบราว์เซอร์จะหยุดระบบ'
+          'เปิด «ตรวจท่านั่งต่อเมื่อซ่อนแท็บ» ได้ที่หน้าตั้งค่า กล้องอาจยังทำงานหลังสลับแท็บหรือย่อหน้าต่าง แต่เบราว์เซอร์อาจประมวลผลช้าลงหรือหยุดชั่วคราว การปิดแท็บหรือเบราว์เซอร์จะหยุดการตรวจ'
       },
       reminders: {
         question: 'เปลี่ยนเวลาเตือนพักหรือปิดเสียงได้ที่ไหน?',
@@ -1436,15 +1438,13 @@ const en: typeof th = {
       eyeShoulderDistanceRatio:
         'Sustained forward head position observed relative to baseline'
     },
+    prepareTitle: 'Prepare for Seated Monitoring',
+    calibratingTitle: 'Calibrating Baseline',
     live: 'Live Seated Monitoring',
     technicalOnly: 'Technical seated mode, not a clinical assessment',
     timer: 'Duration',
-    backgroundMonitoringTitle: 'Monitor while this page is hidden',
-    backgroundMonitoringBody:
-      'Enable this option to keep trying to monitor while switching tabs, minimizing the browser, or using the KineGuide PWA beside another program. The camera remains active, and the browser may reduce processing frequency.',
-    backgroundMonitoringEnable: 'Continue monitoring when hidden',
     backgroundMonitoringStatus:
-      'Enabled — camera frames remain on this device and processing may be delayed while the page is not in front.',
+      'Background monitoring is on. The camera may stay on when you hide this tab. Select Pause to turn off the camera.',
     pause: 'Pause',
     resume: 'Resume',
     finish: 'Finish Session',
@@ -1695,6 +1695,10 @@ const en: typeof th = {
     privacySettings: 'Settings and privacy'
   },
   settings: {
+    backgroundMonitoringTitle: 'Background seated monitoring',
+    backgroundMonitoringEnable: 'Keep monitoring when the tab is hidden',
+    backgroundMonitoringBody:
+      'The camera may stay on when you switch tabs or minimize the window. Your browser may slow or pause monitoring. This setting turns off when you reload the app.',
     eyebrow: 'Settings & Privacy',
     title: 'Settings and privacy',
     language: 'Language and display',
@@ -1808,7 +1812,7 @@ const en: typeof th = {
       background: {
         question: 'Can monitoring continue in another tab?',
         answer:
-          'Yes, when Continue monitoring when hidden is enabled for the session. The browser may reduce or stop background processing, so real-time monitoring is not guaranteed. Closing the tab or browser still stops the system.'
+          'In Settings, turn on “Keep monitoring when the tab is hidden.” The camera may stay on when you switch tabs or minimize the window, but the browser may slow or pause monitoring. Closing the tab or browser stops monitoring.'
       },
       reminders: {
         question: 'Where can I change break timing or mute sound?',

@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router'
+import { useState } from 'react'
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { vi } from 'vitest'
 
 import i18n from '@/lib/i18n'
@@ -43,9 +44,23 @@ function renderRoute() {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <SettingsPage />
+        <Routes>
+          <Route element={<SettingsOutlet />}>
+            <Route index element={<SettingsPage />} />
+          </Route>
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>
+  )
+}
+
+function SettingsOutlet() {
+  const [backgroundMonitoringEnabled, setBackgroundMonitoringEnabled] =
+    useState(false)
+  return (
+    <Outlet
+      context={{ backgroundMonitoringEnabled, setBackgroundMonitoringEnabled }}
+    />
   )
 }
 
@@ -53,6 +68,21 @@ describe('SettingsPage', () => {
   beforeEach(() => {
     window.localStorage.clear()
     resetSoundAlertPreferencesStoreForTests()
+  })
+
+  it('requires an explicit opt-in to keep the camera running in the background', async () => {
+    await i18n.changeLanguage('en')
+    const user = userEvent.setup()
+    renderRoute()
+    const setting = screen.getByRole('checkbox', {
+      name: 'Keep monitoring when the tab is hidden'
+    })
+    expect(setting).not.toBeChecked()
+    expect(setting).toHaveAccessibleDescription(/camera may stay on/i)
+    await user.click(setting)
+    expect(setting).toBeChecked()
+    await user.click(setting)
+    expect(setting).not.toBeChecked()
   })
 
   it('persists independent break controls and disables the interval when off', async () => {

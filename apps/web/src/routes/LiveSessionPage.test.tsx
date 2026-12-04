@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { vi } from 'vitest'
 
 import * as camera from '@/features/camera/useCamera'
@@ -53,7 +53,7 @@ function poseSnapshot(
   }
 }
 
-function renderRoute() {
+function renderRoute(backgroundMonitoringEnabled = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } }
   })
@@ -61,7 +61,12 @@ function renderRoute() {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/app/sessions/session-1/live']}>
         <Routes>
-          <Route element={<LiveSessionPage />} path="/app/sessions/:id/live" />
+          <Route element={<Outlet context={{ backgroundMonitoringEnabled }} />}>
+            <Route
+              element={<LiveSessionPage />}
+              path="/app/sessions/:id/live"
+            />
+          </Route>
           <Route element={<h1>Summary</h1>} path="/app/sessions/:id/summary" />
         </Routes>
       </MemoryRouter>
@@ -147,7 +152,7 @@ describe('LiveSessionPage', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: 'ติดตามขณะนั่งแบบเรียลไทม์'
+        name: 'เตรียมการตรวจท่านั่ง'
       })
     ).toBeVisible()
     expect(screen.getByText('โหมดติดตามขณะนั่ง')).toBeVisible()
@@ -304,13 +309,9 @@ describe('LiveSessionPage', () => {
       stop,
       videoRef: { current: null }
     })
-    const user = userEvent.setup()
-    renderRoute()
-    await user.click(
-      await screen.findByRole('checkbox', {
-        name: 'ตรวจต่อเมื่อซ่อนหน้า'
-      })
-    )
+    renderRoute(true)
+    await screen.findByRole('heading', { name: 'เตรียมการตรวจท่านั่ง' })
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
     fireEvent(document, new Event('visibilitychange'))
     expect(stop).not.toHaveBeenCalled()
@@ -351,7 +352,7 @@ describe('LiveSessionPage', () => {
     renderRoute()
 
     await screen.findByRole('heading', {
-      name: 'ติดตามขณะนั่งแบบเรียลไทม์'
+      name: 'เตรียมการตรวจท่านั่ง'
     })
     await user.click(screen.getByRole('button', { name: 'จบเซสชัน' }))
 
@@ -468,7 +469,7 @@ describe('LiveSessionPage', () => {
     renderRoute()
 
     await screen.findByRole('heading', {
-      name: 'ติดตามขณะนั่งแบบเรียลไทม์'
+      name: 'เตรียมการตรวจท่านั่ง'
     })
     const pauseButton = screen.getByRole('button', { name: 'พักการตรวจจับ' })
     await user.click(pauseButton)
@@ -552,7 +553,7 @@ describe('LiveSessionPage', () => {
     renderRoute()
 
     await screen.findByRole('heading', {
-      name: 'ติดตามขณะนั่งแบบเรียลไทม์'
+      name: 'เตรียมการตรวจท่านั่ง'
     })
     await user.click(screen.getByRole('button', { name: 'จบเซสชัน' }))
 
@@ -675,17 +676,29 @@ describe('LiveSessionPage', () => {
       name: 'Sound: On'
     })
     expect(soundToggle).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      screen.getByRole('heading', { name: 'Prepare for Seated Monitoring' })
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('heading', { name: 'Live Seated Monitoring' })
+    ).not.toBeInTheDocument()
 
     // Complete calibration while unmuted -> speaks Thai confirmation even in English UI
     await user.click(
       await screen.findByRole('button', { name: 'Calibrate Baseline' })
     )
+    expect(
+      screen.getByRole('heading', { name: 'Calibrating Baseline' })
+    ).toBeVisible()
     for (let frame = 0; frame < CALIBRATION_SAMPLE_TARGET; frame++) {
       vi.mocked(poseTracking.usePoseTracking).mockReturnValue(
         poseSnapshot('ready', landmarks)
       )
       view.refresh()
     }
+    expect(
+      screen.getByRole('heading', { name: 'Live Seated Monitoring' })
+    ).toBeVisible()
     expect(spokenUtterances).toHaveLength(1)
     expect(spokenUtterances[0]?.lang).toBe('th-TH')
     expect(spokenUtterances[0]?.text).toMatch(/[฀-๿]/)
