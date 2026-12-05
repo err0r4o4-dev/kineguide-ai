@@ -58,7 +58,7 @@ test('new user completes registration and consent', async ({ page }) => {
           policy_version: 'prototype-v3',
           camera_processing: true,
           session_summary_storage: true,
-          ai_chat_storage: true,
+          ai_chat_storage: false,
           research_use: false,
           accepted_at: '2026-08-24T12:01:00Z',
           revoked_at: null
@@ -74,7 +74,7 @@ test('new user completes registration and consent', async ({ page }) => {
             policy_version: 'prototype-v3',
             camera_processing: true,
             session_summary_storage: true,
-            ai_chat_storage: true,
+            ai_chat_storage: false,
             research_use: false,
             accepted_at: '2026-08-24T12:01:00Z',
             revoked_at: null
@@ -308,6 +308,23 @@ test('new user completes registration and consent', async ({ page }) => {
     )
   expect(consentWidthRatio).toBeGreaterThan(0.69)
   expect(consentWidthRatio).toBeLessThan(0.71)
+  const consentSubmit = page.getByRole('button', {
+    name: 'ยอมรับและดำเนินการต่อ'
+  })
+  await expect(consentSubmit).toBeDisabled()
+  await expect(page.getByRole('checkbox', { name: /AI chat/ })).toHaveCount(0)
+  await page.addStyleTag({ content: 'html { font-size: 200% }' })
+  for (const width of [320, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 1000 })
+    await expect(consentSubmit).toBeVisible()
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth
+      )
+    ).toBe(true)
+  }
+  await page.addStyleTag({ content: 'html { font-size: revert }' })
+  await page.setViewportSize({ width: 1280, height: 1000 })
   await page
     .getByLabel('ยอมรับการประมวลผลกล้องและการเก็บ session summary')
     .check()
@@ -589,6 +606,7 @@ test('login, hard refresh, and every authenticated navigation target stay consis
     })
   ).toHaveCount(0)
   await page.goto('/app/chat')
+  await expect(page).toHaveURL('/app/help')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 
   await page.goto('/app/settings')

@@ -188,7 +188,7 @@ const th = {
       'ใช้บัญชีของคุณเพื่อเข้าถึงพื้นที่ส่วนตัวและจัดการข้อมูลที่บันทึกไว้',
     consentStepTitle: 'อ่านและเลือกความยินยอม',
     consentStepBody:
-      'ตรวจสอบการใช้กล้อง การจัดเก็บสรุปเซสชัน และ AI chat แยกตามวัตถุประสงค์',
+      'อ่านรายละเอียดการประมวลผลกล้องและการบันทึกสรุปเซสชันก่อนให้ความยินยอม',
     exploreStepTitle: 'เริ่มติดตามการนั่ง',
     exploreStepBody:
       'ยืนยันโหมดนั่งก่อนเปิดกล้องเพื่อตรวจความพร้อมของจุดอ้างอิงและติดตามระยะเวลา',
@@ -199,9 +199,6 @@ const th = {
     movementTitle: 'ติดตามขณะนั่งแบบเรียลไทม์',
     movementBody:
       'ตรวจความพร้อมของจุดอ้างอิงสำหรับโหมดนั่งผ่านกล้องในเบราว์เซอร์ โดยไม่ตัดสินว่าท่านั่งถูกต้อง',
-    aiTitle: 'พูดคุยกับผู้ช่วย AI ภายใต้ข้อจำกัด',
-    aiBody:
-      'ใช้เพื่อข้อมูลสนับสนุนทั่วไป คำตอบอาจไม่สมบูรณ์และไม่ใช้แทนคำแนะนำจากแพทย์',
     demoChoiceTitle: 'ติดตามประวัติศาสตร์การใช้งานหน้าจอ',
     demoChoiceBody: 'ดูระยะเวลาการใช้งานและความถี่การหยุดพัก',
     summaryTitle: 'สรุปการใช้งานหน้าจอ',
@@ -274,9 +271,6 @@ const th = {
       'เก็บระยะเวลา สถานะเซสชัน และข้อมูลสรุปที่จำเป็นเป็นเวลาไม่เกิน 365 วัน โดยไม่เก็บการยืนยันโหมดนั่ง',
     researchTitle: 'อนุญาตใช้ข้อมูลแบบไม่ระบุตัวตนเพื่อการวิจัย (ทางเลือก)',
     required: 'ยอมรับการประมวลผลกล้องและการเก็บ session summary',
-    aiChat: 'ยอมรับการใช้ AI chat และการเก็บประวัติ',
-    aiChatBody:
-      'ข้อความแชตอาจมีข้อมูลสุขภาพและจะเก็บจนกว่าคุณจะลบบทสนทนาหรือลบบัญชี',
     research: 'ยอมรับการใช้เพื่อการวิจัย',
     accept: 'ยอมรับและดำเนินการต่อ',
     privacy: 'คุณสามารถถอน consent และลบบัญชีได้เสมอ',
@@ -777,7 +771,7 @@ const th = {
       'session summary และข้อมูลบัญชีที่เกี่ยวข้องตั้ง retention ไว้ 365 วัน และสามารถลบก่อนกำหนดด้วยการลบบัญชี',
     revokeDone: 'ถอน consent แล้ว',
     consentBody:
-      'ตรวจสอบสถานะ consent ที่ใช้กับกล้อง การเก็บ session summary และ AI chat',
+      'ตรวจสอบความยินยอมสำหรับการประมวลผลกล้องและการบันทึกสรุปเซสชัน',
     consentActive: 'มี consent ที่ใช้งานอยู่ เวอร์ชัน {{version}}',
     noActiveConsent: 'ไม่มี consent ที่ใช้งานอยู่',
     revokeConfirm:
@@ -1111,7 +1105,7 @@ const en: typeof th = {
       'Use your account to enter a private workspace and manage the information you save.',
     consentStepTitle: 'Read and choose consent',
     consentStepBody:
-      'Review camera use, session-summary storage, and AI chat as separate purposes.',
+      'Review camera processing and session-summary storage before giving consent.',
     exploreStepTitle: 'Start monitoring',
     exploreStepBody:
       'Confirm seated mode before starting the camera to check landmark visibility and track duration.',
@@ -1122,9 +1116,6 @@ const en: typeof th = {
     movementTitle: 'Real-time seated monitoring',
     movementBody:
       'Check landmark visibility for a user-selected seated mode without claiming that seated alignment is correct.',
-    aiTitle: 'Talk with a bounded AI assistant',
-    aiBody:
-      'Use it for general support information. Answers may be incomplete and do not replace qualified advice.',
     demoChoiceTitle: 'Track your screen time history',
     demoChoiceBody: 'View total monitoring time and break frequency.',
     summaryTitle: 'Review monitoring sessions',
@@ -1199,9 +1190,6 @@ const en: typeof th = {
       'Store duration, session status, and required summary data for up to 365 days. The seated-mode confirmation is not stored.',
     researchTitle: 'Allow de-identified research use (optional)',
     required: 'Allow camera processing and session-summary storage',
-    aiChat: 'Allow AI chat and conversation-history storage',
-    aiChatBody:
-      'Chat may contain health information and remains stored until you delete the conversation or your account.',
     research: 'Allow research use',
     accept: 'Accept and continue',
     privacy: 'You may withdraw consent and delete your account at any time.',
@@ -1714,7 +1702,7 @@ const en: typeof th = {
       'Session summaries and related account records have a 365-day retention target and can be removed earlier by deleting the account.',
     revokeDone: 'Consent withdrawn',
     consentBody:
-      'Review the consent used for camera processing, session-summary storage, and AI chat.',
+      'Review your consent for camera processing and session-summary storage.',
     consentActive: 'Active consent version {{version}}',
     noActiveConsent: 'No active consent',
     revokeConfirm:

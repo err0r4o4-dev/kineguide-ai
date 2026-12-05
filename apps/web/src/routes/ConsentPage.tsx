@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Bot, Camera, Database, ShieldCheck } from 'lucide-react'
+import { Camera, Database, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useLocation } from 'react-router'
@@ -14,7 +14,6 @@ export function ConsentPage() {
   const location = useLocation()
   const queryClient = useQueryClient()
   const [agreed, setAgreed] = useState(false)
-  const [aiChatAgreed, setAiChatAgreed] = useState(false)
   const [researchAgreed, setResearchAgreed] = useState(false)
 
   const mutation = useMutation({
@@ -22,7 +21,7 @@ export function ConsentPage() {
       return saveConsent({
         camera_processing: true,
         session_summary_storage: true,
-        ai_chat_storage: aiChatAgreed,
+        ai_chat_storage: false,
         research_use: researchAgreed
       })
     },
@@ -38,7 +37,7 @@ export function ConsentPage() {
     <main className="kg-content-width py-8 sm:py-12">
       <PageHeader title={t('consent.title')} subtitle={t('consent.intro')} />
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.68fr)] lg:items-start">
+      <div className="mt-8 grid grid-cols-1 gap-6 [overflow-wrap:anywhere] lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] lg:items-start">
         <div className="grid gap-4">
           <ConsentInfo
             body={t('consent.cameraBody')}
@@ -49,11 +48,6 @@ export function ConsentPage() {
             body={t('consent.storageBody')}
             icon={Database}
             title={t('consent.storageTitle')}
-          />
-          <ConsentInfo
-            body={t('consent.aiChatBody')}
-            icon={Bot}
-            title={t('consent.aiChat')}
           />
         </div>
 
@@ -73,11 +67,6 @@ export function ConsentPage() {
               label={t('consent.required')}
               onChange={setAgreed}
               required
-            />
-            <ConsentChoice
-              checked={aiChatAgreed}
-              label={t('consent.aiChat')}
-              onChange={setAiChatAgreed}
             />
             <ConsentChoice
               checked={researchAgreed}
@@ -122,7 +111,7 @@ function ConsentInfo({
 }) {
   return (
     <section className="kg-card p-5 sm:p-6">
-      <div className="flex gap-4">
+      <div className="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--color-kg-soft)] text-[var(--color-kg-primary)] ring-1 ring-inset ring-[var(--color-kg-border)]">
           <Icon aria-hidden="true" size={21} />
         </span>

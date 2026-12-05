@@ -96,16 +96,16 @@ describe('ConsentPage', () => {
     })
   })
 
-  it('records AI chat storage only after separate consent', async () => {
+  it('does not ask for AI chat storage consent in the demo', async () => {
     await i18n.changeLanguage('th')
     const user = userEvent.setup()
     renderRoute()
 
+    expect(screen.queryByRole('checkbox', { name: /AI chat/ })).toBeNull()
+    expect(screen.queryByRole('heading', { name: /AI chat/ })).toBeNull()
+
     await user.click(
       screen.getByLabelText('ยอมรับการประมวลผลกล้องและการเก็บ session summary')
-    )
-    await user.click(
-      screen.getByLabelText('ยอมรับการใช้ AI chat และการเก็บประวัติ')
     )
     await user.click(
       screen.getByRole('button', { name: 'ยอมรับและดำเนินการต่อ' })
@@ -114,7 +114,7 @@ describe('ConsentPage', () => {
     expect(product.saveConsent).toHaveBeenCalledWith({
       camera_processing: true,
       session_summary_storage: true,
-      ai_chat_storage: true,
+      ai_chat_storage: false,
       research_use: false
     })
   })

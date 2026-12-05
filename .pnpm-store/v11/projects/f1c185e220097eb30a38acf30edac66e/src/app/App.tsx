@@ -40,11 +40,6 @@ const DashboardPage = lazy(() =>
     default: module.DashboardPage
   }))
 )
-const ChatPage = lazy(() =>
-  import('@/routes/ChatPage').then((module) => ({
-    default: module.ChatPage
-  }))
-)
 const CameraSetupPage = lazy(() =>
   import('@/routes/CameraSetupPage').then((module) => ({
     default: module.CameraSetupPage
@@ -120,7 +115,7 @@ const router = createBrowserRouter([
               { index: true, element: <DashboardPage /> },
               {
                 path: 'chat',
-                element: <ChatPage />
+                element: <Navigate replace to="/app/help" />
               },
               {
                 path: 'monitor',

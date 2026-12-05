@@ -54,10 +54,10 @@ describe('LandingPage', () => {
       screen.getByRole('heading', { name: 'สรุปการใช้งานหน้าจอ' })
     ).toBeVisible()
     expect(
-      screen.getByRole('heading', {
+      screen.queryByRole('heading', {
         name: 'พูดคุยกับผู้ช่วย AI ภายใต้ข้อจำกัด'
       })
-    ).toBeVisible()
+    ).not.toBeInTheDocument()
   })
 
   it('routes to registration for anonymous users', async () => {
