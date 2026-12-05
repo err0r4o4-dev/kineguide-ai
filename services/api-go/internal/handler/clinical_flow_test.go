@@ -226,6 +226,61 @@ func TestUpdateSessionPostureSummaryValidation(t *testing.T) {
 			expectCode: http.StatusUnprocessableEntity,
 		},
 		{
+			name:       "rejects posture summary with missing required fields",
+			body:       `{"status":"completed","manual_cycles":0,"elapsed_seconds":30,"posture_summary":{"good_alignment_seconds":20,"needs_adjustment_seconds":5,"unassessed_seconds":5,"alert_count":1,"break_count":0,"framing_mode":"upper_body"}}`,
+			expectCode: http.StatusUnprocessableEntity,
+		},
+		{
+			name:       "allows explicit zero summary",
+			body:       `{"status":"completed","manual_cycles":0,"elapsed_seconds":0,"posture_summary":{"good_alignment_seconds":0,"needs_adjustment_seconds":0,"unassessed_seconds":0,"alert_count":0,"break_count":0,"framing_mode":"upper_body","method_version":"seated-baseline-v1"}}`,
+			expectCode: http.StatusOK,
+		},
+		{
+			name:       "allows omitted posture summary",
+			body:       `{"status":"completed","manual_cycles":0,"elapsed_seconds":0}`,
+			expectCode: http.StatusOK,
+		},
+		{
+			name:       "rejects missing elapsed seconds",
+			body:       `{"status":"completed","manual_cycles":0}`,
+			expectCode: http.StatusUnprocessableEntity,
+		},
+		{
+			name:       "rejects null elapsed seconds",
+			body:       `{"status":"completed","manual_cycles":0,"elapsed_seconds":null}`,
+			expectCode: http.StatusUnprocessableEntity,
+		},
+		{
+			name:       "rejects unknown session field",
+			body:       `{"status":"completed","manual_cycles":0,"elapsed_seconds":0,"unexpected":true}`,
+			expectCode: http.StatusUnprocessableEntity,
+		},
+		{
+			name:       "rejects unknown summary field",
+			body:       `{"status":"completed","manual_cycles":0,"elapsed_seconds":0,"posture_summary":{"good_alignment_seconds":0,"needs_adjustment_seconds":0,"unassessed_seconds":0,"alert_count":0,"break_count":0,"framing_mode":"upper_body","method_version":"seated-baseline-v1","unexpected":true}}`,
+			expectCode: http.StatusUnprocessableEntity,
+		},
+		{
+			name:       "rejects multiple JSON documents",
+			body:       `{"status":"completed","manual_cycles":0,"elapsed_seconds":0} {}`,
+			expectCode: http.StatusUnprocessableEntity,
+		},
+		{
+			name:       "rejects case variant session field",
+			body:       `{"STATUS":"completed","manual_cycles":0,"elapsed_seconds":0}`,
+			expectCode: http.StatusUnprocessableEntity,
+		},
+		{
+			name:       "rejects case variant summary field",
+			body:       `{"status":"completed","manual_cycles":0,"elapsed_seconds":0,"posture_summary":{"good_alignment_seconds":0,"needs_adjustment_seconds":0,"unassessed_seconds":0,"Alert_Count":0,"break_count":0,"framing_mode":"upper_body","method_version":"seated-baseline-v1"}}`,
+			expectCode: http.StatusUnprocessableEntity,
+		},
+		{
+			name:       "allows full torso and maximum counters",
+			body:       `{"status":"completed","manual_cycles":0,"elapsed_seconds":86400,"posture_summary":{"good_alignment_seconds":86400,"needs_adjustment_seconds":0,"unassessed_seconds":0,"alert_count":10000,"break_count":1000,"framing_mode":"full_torso","method_version":"seated-baseline-v1"}}`,
+			expectCode: http.StatusOK,
+		},
+		{
 			name: "allows null posture summary",
 			body: `{
 				"status": "completed",
@@ -250,6 +305,67 @@ func TestUpdateSessionPostureSummaryValidation(t *testing.T) {
 
 			router.ServeHTTP(response, authenticatedChatRequest(t, http.MethodPatch, "/v1/sessions/864cb7ae-64dd-4db4-8200-12b44e5bcab1", tc.body))
 			require.Equal(t, tc.expectCode, response.Code)
+			if tc.expectCode == http.StatusOK {
+				var expected struct {
+					PostureSummary *product.PostureSummary `json:"posture_summary"`
+				}
+				require.NoError(t, json.Unmarshal([]byte(tc.body), &expected))
+				assert.Equal(t, expected.PostureSummary, store.updatedSession.PostureSummary)
+			} else {
+				assert.Contains(t, response.Body.String(), `"code":"VALIDATION_ERROR"`)
+				assert.Empty(t, store.updatedSession.ID)
+			}
 		})
+	}
+}
+
+func TestUpdateSessionPostureSummaryRequiredFields(t *testing.T) {
+	fields := []string{
+		"good_alignment_seconds", "needs_adjustment_seconds", "unassessed_seconds",
+		"alert_count", "break_count", "framing_mode", "method_version",
+	}
+	for _, field := range fields {
+		variants := []string{"missing", "null"}
+		if field != "framing_mode" && field != "method_version" {
+			variants = append(variants, "-1", "0.5", "86401", "1e100", `"0"`, "true")
+			if field == "alert_count" {
+				variants = append(variants, "10001")
+			}
+			if field == "break_count" {
+				variants = append(variants, "1001")
+			}
+		}
+		for _, variant := range variants {
+			t.Run(field+"/"+variant, func(t *testing.T) {
+				summary := map[string]any{
+					"good_alignment_seconds": 0, "needs_adjustment_seconds": 0,
+					"unassessed_seconds": 0, "alert_count": 0, "break_count": 0,
+					"framing_mode": "upper_body", "method_version": "seated-baseline-v1",
+				}
+				if variant == "missing" {
+					delete(summary, field)
+				} else if variant == "null" {
+					summary[field] = nil
+				} else {
+					summary[field] = json.RawMessage(variant)
+				}
+				body, err := json.Marshal(map[string]any{
+					"status": "completed", "manual_cycles": 0, "elapsed_seconds": 86400,
+					"posture_summary": summary,
+				})
+				require.NoError(t, err)
+				store := &clinicalFlowStore{session: product.Session{
+					ID: "864cb7ae-64dd-4db4-8200-12b44e5bcab1", UserID: chatTestUserID,
+					ActivitySlug: "seated-posture-demo", MeasurementMode: "observation",
+				}}
+				router := clinicalFlowRouter(t, store, technicalFeedbackStub{})
+				response := httptest.NewRecorder()
+				router.ServeHTTP(response, authenticatedChatRequest(t, http.MethodPatch,
+					"/v1/sessions/864cb7ae-64dd-4db4-8200-12b44e5bcab1", string(body)))
+				require.Equal(t, http.StatusUnprocessableEntity, response.Code)
+				assert.Contains(t, response.Body.String(), `"code":"VALIDATION_ERROR"`)
+				assert.Empty(t, store.updatedSession.ID)
+			})
+		}
 	}
 }

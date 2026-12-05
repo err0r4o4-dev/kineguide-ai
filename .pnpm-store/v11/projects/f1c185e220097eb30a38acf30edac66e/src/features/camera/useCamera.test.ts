@@ -1,5 +1,11 @@
 import { createElement } from 'react'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  render,
+  renderHook,
+  screen,
+  waitFor
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { CAMERA_CONSTRAINTS, stopMediaStream, useCamera } from './useCamera'
@@ -66,6 +72,143 @@ describe('stopMediaStream', () => {
 })
 
 describe('useCamera', () => {
+  it('does not request permission before an explicit start', () => {
+    const getUserMedia = vi.fn()
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia }
+    })
+
+    const { result } = renderHook(() => useCamera())
+
+    expect(result.current.state).toBe('idle')
+    expect(getUserMedia).not.toHaveBeenCalled()
+  })
+
+  it('reports unsupported when camera access is unavailable', async () => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: undefined
+    })
+    const { result } = renderHook(() => useCamera())
+
+    await act(async () => {
+      expect(await result.current.start()).toBe(false)
+    })
+
+    expect(result.current.state).toBe('unsupported')
+  })
+
+  it.each([
+    ['NotAllowedError', 'denied'],
+    ['NotFoundError', 'error'],
+    ['NotReadableError', 'error']
+  ])('recovers from %s with a fresh camera request', async (name, state) => {
+    const track = { stop: vi.fn() }
+    const stream = { getTracks: () => [track] } as unknown as MediaStream
+    const getUserMedia = vi
+      .fn()
+      .mockRejectedValueOnce(new DOMException('Camera unavailable', name))
+      .mockResolvedValueOnce(stream)
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia }
+    })
+    const { result, unmount } = renderHook(() => useCamera())
+
+    await act(async () => {
+      expect(await result.current.start()).toBe(false)
+    })
+    expect(result.current.state).toBe(state)
+
+    await act(async () => {
+      expect(await result.current.start()).toBe(true)
+    })
+    expect(result.current.state).toBe('ready')
+    expect(getUserMedia).toHaveBeenCalledTimes(2)
+    expect(getUserMedia).toHaveBeenLastCalledWith({
+      audio: false,
+      video: CAMERA_CONSTRAINTS
+    })
+    expect(track.stop).not.toHaveBeenCalled()
+
+    unmount()
+    expect(track.stop).toHaveBeenCalledOnce()
+  })
+
+  it('releases permission results arriving after stop without restarting', async () => {
+    let resolveStream!: (stream: MediaStream) => void
+    const pending = new Promise<MediaStream>((resolve) => {
+      resolveStream = resolve
+    })
+    const track = { stop: vi.fn() }
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn().mockReturnValue(pending) }
+    })
+    const { result } = renderHook(() => useCamera())
+    let startResult!: Promise<boolean>
+
+    act(() => {
+      startResult = result.current.start()
+    })
+    expect(result.current.state).toBe('requesting')
+    act(() => result.current.stop())
+    await act(async () => {
+      resolveStream({ getTracks: () => [track] } as unknown as MediaStream)
+      expect(await startResult).toBe(false)
+    })
+
+    expect(result.current.state).toBe('idle')
+    expect(track.stop).toHaveBeenCalledOnce()
+  })
+
+  it.each(['resolve', 'reject'])(
+    'ignores an older request with a late %s outcome',
+    async (outcome) => {
+      let resolveOld!: (stream: MediaStream) => void
+      let rejectOld!: (error: DOMException) => void
+      const pending = new Promise<MediaStream>((resolve, reject) => {
+        resolveOld = resolve
+        rejectOld = reject
+      })
+      const oldTrack = { stop: vi.fn() }
+      const currentTrack = { stop: vi.fn() }
+      const getUserMedia = vi
+        .fn()
+        .mockReturnValueOnce(pending)
+        .mockResolvedValueOnce({ getTracks: () => [currentTrack] })
+      Object.defineProperty(navigator, 'mediaDevices', {
+        configurable: true,
+        value: { getUserMedia }
+      })
+      const { result, unmount } = renderHook(() => useCamera())
+      let oldResult!: Promise<boolean>
+
+      act(() => {
+        oldResult = result.current.start()
+      })
+      await act(async () => {
+        expect(await result.current.start()).toBe(true)
+      })
+      await act(async () => {
+        if (outcome === 'resolve') {
+          resolveOld({ getTracks: () => [oldTrack] } as unknown as MediaStream)
+        } else {
+          rejectOld(new DOMException('Permission denied', 'NotAllowedError'))
+        }
+        expect(await oldResult).toBe(false)
+      })
+
+      expect(result.current.state).toBe('ready')
+      expect(oldTrack.stop).toHaveBeenCalledTimes(outcome === 'resolve' ? 1 : 0)
+      expect(currentTrack.stop).not.toHaveBeenCalled()
+
+      unmount()
+      expect(currentTrack.stop).toHaveBeenCalledOnce()
+    }
+  )
+
   it('attaches the stream when the video mounts after permission resolves', async () => {
     const track = { stop: vi.fn() }
     const stream = {
@@ -90,6 +233,42 @@ describe('useCamera', () => {
 
     view.unmount()
     expect(track.stop).toHaveBeenCalledOnce()
+  })
+
+  it('ignores late-attached playback rejection after stop', async () => {
+    const track = { stop: vi.fn() }
+    const stream = { getTracks: () => [track] } as unknown as MediaStream
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn().mockResolvedValue(stream) }
+    })
+    let rejectPlayback!: (reason: DOMException) => void
+    const playback = new Promise<void>((_resolve, reject) => {
+      rejectPlayback = reject
+    })
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, 'play')
+      .mockReturnValue(playback)
+    const video = document.createElement('video')
+    const { result } = renderHook(() => {
+      const camera = useCamera()
+      if (camera.state === 'ready') camera.videoRef.current = video
+      return camera
+    })
+    await act(async () => {
+      await result.current.start()
+    })
+    expect(play).toHaveBeenCalledOnce()
+    await act(async () => {
+      result.current.stop()
+      rejectPlayback(
+        new DOMException('Playback interrupted by stop', 'AbortError')
+      )
+      await Promise.resolve()
+    })
+    expect(result.current.state).toBe('idle')
+    expect(track.stop).toHaveBeenCalledOnce()
+    expect(video.srcObject).toBeNull()
   })
 
   it('reports playback failure and releases the late-attached stream', async () => {

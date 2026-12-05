@@ -165,6 +165,9 @@ export function usePoseTracking(
       })
       .catch(() => {
         if (!cancelled) {
+          cancelled = true
+          cancelPoseFrame(scheduledVideo, scheduledFrame)
+          scheduledFrame = null
           setSnapshot({
             ...EMPTY_FRAME,
             ...EMPTY_DETAILS,

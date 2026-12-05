@@ -1,6 +1,7 @@
 import {
   Bell,
   CheckCircle2,
+  Eye,
   Languages,
   Settings2,
   SquarePen,
@@ -24,6 +25,7 @@ import {
 } from '@/features/reminders/breakReminderEngine'
 import { useAuth } from '@/features/auth/AuthContext'
 import { ProviderIcon } from '@/features/auth/ProviderIcon'
+import { useMonitoringPreference } from '@/features/monitor/useMonitoringPreference'
 import {
   createBrowserSoundAlertAdapter,
   THAI_SPEECH_LANGUAGE,
@@ -51,6 +53,9 @@ export function SettingsPage() {
   const auth = useAuth()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { backgroundMonitoringEnabled, setBackgroundMonitoringEnabled } =
+    useMonitoringPreference()
+  const backgroundMonitoringDescriptionId = useId()
 
   const consent = useQuery({
     queryKey: ['consent'],
@@ -227,6 +232,29 @@ export function SettingsPage() {
             title={t('settings.language')}
           >
             <LanguageButton />
+          </SettingsSection>
+
+          <SettingsSection
+            icon={Eye}
+            title={t('settings.backgroundMonitoringTitle')}
+          >
+            <label className="kg-check min-h-11">
+              <input
+                aria-describedby={backgroundMonitoringDescriptionId}
+                checked={backgroundMonitoringEnabled}
+                onChange={(event) =>
+                  setBackgroundMonitoringEnabled(event.target.checked)
+                }
+                type="checkbox"
+              />
+              <span>{t('settings.backgroundMonitoringEnable')}</span>
+            </label>
+            <p
+              className="text-sm leading-6 text-slate-600"
+              id={backgroundMonitoringDescriptionId}
+            >
+              {t('settings.backgroundMonitoringBody')}
+            </p>
           </SettingsSection>
 
           <SettingsSection

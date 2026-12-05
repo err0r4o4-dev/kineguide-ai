@@ -17,7 +17,14 @@ async function installFixtures(page: Page) {
   const savedPayloads: unknown[] = []
   await page.addInitScript(() => {
     let calls = 0
+    const streams: MediaStream[] = []
     Object.defineProperty(window, '__cameraCalls', { get: () => calls })
+    Object.defineProperty(window, '__cameraTrackStates', {
+      get: () =>
+        streams.flatMap((stream) =>
+          stream.getTracks().map((track) => track.readyState)
+        )
+    })
     Object.defineProperty(navigator, 'mediaDevices', {
       configurable: true,
       value: {
@@ -27,7 +34,9 @@ async function installFixtures(page: Page) {
           const canvas = document.createElement('canvas')
           canvas.width = 640
           canvas.height = 480
-          return canvas.captureStream(5)
+          const stream = canvas.captureStream(5)
+          streams.push(stream)
+          return stream
         }
       }
     })
@@ -110,6 +119,37 @@ async function cameraCalls(page: Page) {
 }
 
 for (const width of [320, 768, 1024, 1440]) {
+  test(`background preference fits at ${width}px with enlarged text`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await installFixtures(page)
+    await page.goto('/app/settings')
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%'
+    })
+
+    const section = page.getByRole('region', {
+      name: 'การตรวจท่านั่งเบื้องหลัง'
+    })
+    const setting = section.getByRole('checkbox')
+    await expect(setting).not.toBeChecked()
+    await setting.focus()
+    await expect(setting).toBeFocused()
+    await page.keyboard.press('Space')
+    await expect(setting).toBeChecked()
+    expect(
+      await section.evaluate((element) => {
+        const bounds = element.getBoundingClientRect()
+        return (
+          bounds.left >= 0 &&
+          bounds.right <= window.innerWidth &&
+          element.scrollWidth <= element.clientWidth
+        )
+      })
+    ).toBe(true)
+  })
+
   test(`seated setup is responsive and keyboard operable at ${width}px`, async ({
     page
   }) => {
@@ -154,7 +194,7 @@ test('explicit camera start, denial and retry, and save failure and retry preser
   await page.getByRole('button', { name: 'เริ่มติดตามการนั่ง' }).click()
   await expect(page).toHaveURL(`/app/sessions/${id}/live`)
   await expect(
-    page.getByRole('heading', { name: 'ติดตามขณะนั่งแบบเรียลไทม์' })
+    page.getByRole('heading', { name: 'เตรียมการตรวจท่านั่ง' })
   ).toBeVisible()
   await expect(
     page.getByText(
@@ -172,8 +212,10 @@ test('explicit camera start, denial and retry, and save failure and retry preser
   await page.getByRole('button', { name: 'จบเซสชัน' }).click()
   await expect(page.getByRole('alert')).toContainText('บันทึกเซสชันไม่สำเร็จ')
   expect(savedPayloads).toHaveLength(1)
-  expect(savedPayloads[0]).toMatchObject({
+  expect(savedPayloads[0]).toEqual({
     status: 'completed',
+    elapsed_seconds: expect.any(Number),
+    manual_cycles: 0,
     posture_summary: null
   })
   await page
@@ -185,17 +227,85 @@ test('explicit camera start, denial and retry, and save failure and retry preser
     page.getByText('ไม่มีผลวิเคราะห์การนั่งสำหรับเซสชันนี้')
   ).toBeVisible()
   expect(savedPayloads).toHaveLength(2)
-  expect(savedPayloads[1]).toMatchObject({
+  expect(savedPayloads[1]).toEqual({
     status: 'completed',
+    elapsed_seconds: expect.any(Number),
+    manual_cycles: 0,
     posture_summary: null
   })
 })
 
-test('continues monitoring when the page is hidden after opt-in', async ({
+for (const width of [320, 360, 390, 768, 1024, 1440]) {
+  test(
+    'model failure releases tracks and permits keyboard retry at ' +
+      width +
+      'px',
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await installFixtures(page)
+      const payloadDestinations: string[] = []
+      page.on('request', (request) => {
+        if (request.postDataBuffer()?.length) {
+          payloadDestinations.push(new URL(request.url()).pathname)
+        }
+      })
+      await page.goto('/app/sessions/' + id + '/live')
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '200%'
+      })
+      const start = page.getByRole('button', {
+        name: 'เปิดกล้องสำหรับโหมดนั่ง'
+      })
+      await start.click()
+      await expect(page.getByRole('alert')).toContainText(
+        'ไม่ได้รับสิทธิ์ใช้งานกล้อง'
+      )
+      await start.click()
+      await expect(page.getByRole('alert')).toContainText(
+        'การตรวจจับจุดอ้างอิงขัดข้อง'
+      )
+      const trackStates = () =>
+        page.evaluate(
+          () =>
+            (window as unknown as { __cameraTrackStates: string[] })
+              .__cameraTrackStates
+        )
+      await expect.poll(trackStates).toEqual(['ended'])
+      await start.focus()
+      await expect(start).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect.poll(() => cameraCalls(page)).toBe(3)
+      await expect(page.getByRole('alert')).toContainText(
+        'การตรวจจับจุดอ้างอิงขัดข้อง'
+      )
+      await expect.poll(trackStates).toEqual(['ended', 'ended'])
+      const bounds = await start.boundingBox()
+      expect(bounds).not.toBeNull()
+      expect(bounds!.x).toBeGreaterThanOrEqual(0)
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width)
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth
+        )
+      ).toBe(true)
+      expect(payloadDestinations).toEqual([])
+    }
+  )
+}
+
+test('continues monitoring when hidden after opting in from settings', async ({
   page
 }) => {
   await installFixtures(page)
-  await page.goto('/app/monitor')
+  await page.goto('/app/settings')
+  const setting = page.getByRole('checkbox', {
+    name: 'ตรวจท่านั่งต่อเมื่อซ่อนแท็บ'
+  })
+  await expect(setting).not.toBeChecked()
+  await setting.focus()
+  await page.keyboard.press('Space')
+  await expect(setting).toBeChecked()
+  await page.locator('nav a[href="/app/monitor"]').click()
   await page
     .getByRole('checkbox', {
       name: 'ฉันจะใช้กล้องขณะนั่งและจัดเฟรมให้เห็นจุดอ้างอิงตามคำแนะนำ'
@@ -203,7 +313,8 @@ test('continues monitoring when the page is hidden after opt-in', async ({
     .check()
   await page.getByRole('button', { name: 'เริ่มติดตามการนั่ง' }).click()
   await expect(page).toHaveURL(`/app/sessions/${id}/live`)
-  await page.getByRole('checkbox', { name: 'ตรวจต่อเมื่อซ่อนหน้า' }).check()
+  await expect(setting).toHaveCount(0)
+  await expect(page.getByText(/เปิดการตรวจเบื้องหลังอยู่/)).toBeVisible()
   await page.getByRole('button', { name: 'เปิดกล้องสำหรับโหมดนั่ง' }).click()
   await expect.poll(() => cameraCalls(page)).toBe(1)
 
@@ -222,6 +333,8 @@ test('continues monitoring when the page is hidden after opt-in', async ({
     page.getByRole('button', { name: 'ตรวจจับต่อ' })
   ).not.toBeVisible()
   expect(await cameraCalls(page)).toBe(1)
+  await page.goto('/app/settings')
+  await expect(setting).not.toBeChecked()
 })
 
 test.describe('English uncertainty', () => {

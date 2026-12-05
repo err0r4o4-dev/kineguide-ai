@@ -13,6 +13,80 @@ function visiblePose() {
 }
 
 describe('usePoseTracking', () => {
+  it.each([
+    [true, 'error'],
+    [false, 'unavailable']
+  ])(
+    'stops frame processing after model failure (online: %s)',
+    async (online, status) => {
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online)
+      let nextFrame: FrameRequestCallback | undefined
+      const requestFrame = vi
+        .spyOn(window, 'requestAnimationFrame')
+        .mockImplementation((callback) => {
+          nextFrame = callback
+          return 17
+        })
+      const cancelFrame = vi
+        .spyOn(window, 'cancelAnimationFrame')
+        .mockImplementation(() => undefined)
+      const video = document.createElement('video')
+      Object.defineProperty(video, 'requestVideoFrameCallback', {
+        value: undefined
+      })
+      const videoRef = { current: video }
+      const canvasRef = { current: document.createElement('canvas') }
+      const adapter: PoseAdapter = {
+        detect: vi.fn(() => ({
+          poses: [],
+          faceLandmarks: null,
+          leftHandLandmarks: null,
+          rightHandLandmarks: null,
+          blink: null
+        })),
+        close: vi.fn()
+      }
+      const createAdapter = vi
+        .fn()
+        .mockRejectedValueOnce(new Error('Model unavailable'))
+        .mockResolvedValueOnce(adapter)
+
+      try {
+        const { result, rerender, unmount } = renderHook(
+          ({ active }) =>
+            usePoseTracking(
+              videoRef,
+              canvasRef,
+              active,
+              'seated-posture-demo',
+              createAdapter
+            ),
+          { initialProps: { active: true } }
+        )
+
+        await waitFor(() => expect(result.current.status).toBe(status))
+        expect(result.current.landmarks).toBeNull()
+        expect(cancelFrame).toHaveBeenCalledWith(17)
+        const scheduledCount = requestFrame.mock.calls.length
+        act(() => nextFrame?.(67))
+        expect(requestFrame).toHaveBeenCalledTimes(scheduledCount)
+        expect(result.current.status).toBe(status)
+
+        rerender({ active: false })
+        expect(result.current.status).toBe('idle')
+        rerender({ active: true })
+        await waitFor(() => expect(result.current.status).toBe('no_pose'))
+        expect(createAdapter).toHaveBeenCalledTimes(2)
+        expect(requestFrame).toHaveBeenCalledTimes(scheduledCount + 1)
+        expect(adapter.close).not.toHaveBeenCalled()
+        unmount()
+        expect(adapter.close).toHaveBeenCalledOnce()
+      } finally {
+        vi.restoreAllMocks()
+      }
+    }
+  )
+
   it('bounds inference and disposes the adapter and animation frame', async () => {
     let nextFrame: FrameRequestCallback | undefined
     const requestFrame = vi

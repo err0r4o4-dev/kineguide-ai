@@ -4,7 +4,7 @@
 **Date:** 2026-10-14 · Aligned with commit `601cec0` and `TODO.md` Milestone M0  
 **Scope:** Browser / React PWA, Go API, PostgreSQL persistence, and local MediaPipe Pose Landmarker
 
-**SF1 update:** The seated flow below reflects in-flight source changes. Final verification remains pending; the delayed timer correction using a monotonic accumulated clock is still in flight. See [seated monitoring flow](seated-monitoring-flow.md) and SF1 in `TODO.md`. Automatic sit/stand classification and validated sitting time remain unavailable.
+**SF1 update:** The session clock uses a monotonic accumulated clock with regression coverage. Full acceptance remains open in the [posture pivot tasks](../specs/posture-monitoring-pivot/tasks.md). See [seated monitoring flow](seated-monitoring-flow.md) for the user journey. Automatic sit/stand classification and validated sitting time remain unavailable.
 
 ---
 
