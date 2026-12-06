@@ -136,7 +136,7 @@ describe('SessionSummaryPage', () => {
     ).toBeVisible()
     expect(screen.getByText('เสร็จสิ้น')).toBeVisible()
 
-    expect(screen.getByText('1h 0m')).toBeVisible()
+    expect(screen.getByText('1 ชม. 0 น.')).toBeVisible()
     expect(
       screen.getByText('ไม่มีผลวิเคราะห์การนั่งสำหรับเซสชันนี้')
     ).toBeVisible()

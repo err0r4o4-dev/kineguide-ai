@@ -41,15 +41,12 @@ describe('browser language preference', () => {
     expect(getLanguagePreference()).toBe('en')
   })
 
-  it('does not access storage even when storage is denied', () => {
-    const readStorage = vi
-      .spyOn(Storage.prototype, 'getItem')
-      .mockImplementation(() => {
-        throw new DOMException('Storage denied', 'SecurityError')
-      })
+  it('uses the browser language when storage is denied', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('Storage denied', 'SecurityError')
+    })
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['th-TH'])
 
     expect(getLanguagePreference()).toBe('th')
-    expect(readStorage).not.toHaveBeenCalled()
   })
 })

@@ -24,6 +24,6 @@ Shared web cards use a 20 px radius, quiet borders, and restrained depth. Button
 
 ## Browser language
 
-At each page load, select the first supported Thai or English language from `navigator.languages`, including regional variants such as `th-TH` and `en-US`. Use `navigator.language` when the list is empty. Fall back to English if no supported language is found or browser preferences cannot be read.
+Use the manually selected language across routes and reloads. Store only the supported language code (`th` or `en`) under `kineguide:language` in local browser storage. If storage is blocked, manual changes still work for the current page and client-side navigation.
 
-Manual language changes stay in the existing i18n instance during client-side navigation. Reloading re-evaluates browser preferences. Do not read, write, or delete a language preference in browser storage. Unit tests and existing Thai browser journeys explicitly use a Thai browser locale; language-specific tests override it to exercise the other startup paths.
+Without a valid saved code, select the first supported Thai or English language from `navigator.languages`, including regional variants such as `th-TH` and `en-US`. Use `navigator.language` when the list is empty. Fall back to English if no supported language is found or browser preferences cannot be read.

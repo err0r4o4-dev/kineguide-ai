@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import '@/lib/i18n'
 import i18n from '@/lib/i18n'
+import { getLanguagePreference } from '@/lib/languagePreference'
 import { LanguageButton } from './LanguageButton'
 
 describe('LanguageButton', () => {
@@ -13,6 +14,19 @@ describe('LanguageButton', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+    localStorage.clear()
+  })
+
+  it('uses the selected Thai language on the next load of an English browser', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US'])
+    await i18n.changeLanguage('en')
+    const user = userEvent.setup()
+    render(<LanguageButton />)
+
+    await user.click(screen.getByRole('button', { name: 'ไทย' }))
+
+    expect(i18n.resolvedLanguage).toBe('th')
+    expect(getLanguagePreference()).toBe('th')
   })
 
   it('shows Thai and English together in the default selector', () => {
@@ -21,26 +35,21 @@ describe('LanguageButton', () => {
     const thaiButton = screen.getByRole('button', { name: 'ไทย' })
     const englishButton = screen.getByRole('button', { name: 'English' })
 
-    expect(thaiButton).toHaveTextContent(/^TH$/)
+    expect(thaiButton).toHaveTextContent(/^ไทย$/)
     expect(thaiButton).toHaveAttribute('aria-pressed', 'true')
     expect(englishButton).toHaveTextContent(/^EN$/)
     expect(englishButton).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it('changes language without accessing storage, even when storage is denied', async () => {
-    const readStorage = vi.spyOn(Storage.prototype, 'getItem')
-    const writeStorage = vi
-      .spyOn(Storage.prototype, 'setItem')
-      .mockImplementation(() => {
-        throw new DOMException('Storage denied', 'SecurityError')
-      })
+  it('changes language even when saving the preference is denied', async () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Storage denied', 'SecurityError')
+    })
     const user = userEvent.setup()
     render(<LanguageButton />)
 
     await user.click(screen.getByRole('button', { name: 'English' }))
 
-    expect(readStorage).not.toHaveBeenCalled()
-    expect(writeStorage).not.toHaveBeenCalled()
     expect(i18n.resolvedLanguage).toBe('en')
     expect(document.documentElement.lang).toBe('en')
     expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute(

@@ -192,7 +192,7 @@ test('sound alert controls sync across live session and settings without overflo
         .getByRole('region', { name: 'การแจ้งเตือนด้วยเสียง', exact: true })
         .boundingBox()
       const consentCard = await page
-        .getByRole('region', { name: 'จัดการ consent' })
+        .getByRole('region', { name: 'จัดการความยินยอม' })
         .boundingBox()
       const deleteCard = await page
         .getByRole('region', { name: 'ลบบัญชีและข้อมูลทั้งหมด' })

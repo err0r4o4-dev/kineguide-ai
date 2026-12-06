@@ -63,7 +63,7 @@ for (const language of ['th', 'en']) {
       await expect(
         page.getByText(
           language === 'th'
-            ? 'ยังประเมินไม่ได้ — รอข้อมูลที่เชื่อถือได้และ Baseline ที่ใช้ได้'
+            ? 'ยังประเมินไม่ได้ — รอข้อมูลที่เชื่อถือได้และค่าอ้างอิงที่ใช้ได้'
             : 'Unable to assess — waiting for reliable data and a usable Baseline'
         )
       ).toBeVisible()

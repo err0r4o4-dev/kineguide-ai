@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import i18n from './i18n'
+import { formatDuration } from './format'
 
 function collectCopy(value: unknown): string[] {
   if (typeof value === 'string') return [value]
@@ -11,6 +12,14 @@ function collectCopy(value: unknown): string[] {
 }
 
 describe('sitting terminology', () => {
+  it('shows Thai terminology on landing, charts, calibration and status', () => {
+    const t = i18n.getFixedT('th')
+    expect(t('landing.eyebrow')).toBe('ติดตามการนั่งแบบเรียลไทม์')
+    expect(t('history.chartModeCombo')).toBe('กราฟแท่งและกราฟเส้น')
+    expect(t('session.readings.baseline')).not.toMatch(/Baseline/i)
+    expect(t('web')).toBe('เว็บแอปพลิเคชัน')
+    expect(formatDuration(3660, 'th')).toBe('1 ชม. 1 น.')
+  })
   it.each(['th', 'en'])(
     'uses sitting-specific copy in %s without renaming translation keys',
     (language) => {

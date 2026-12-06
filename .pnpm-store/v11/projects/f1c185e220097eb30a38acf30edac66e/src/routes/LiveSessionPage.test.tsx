@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
+import { Link, MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { vi } from 'vitest'
 
 import * as camera from '@/features/camera/useCamera'
+import { NotificationProvider } from '@/features/notifications/NotificationProvider'
 import {
   resetSoundAlertPreferencesStoreForTests,
   updateSoundAlertPreferences
@@ -19,6 +20,7 @@ import { CALIBRATION_SAMPLE_TARGET } from '@/features/pose/usePostureMonitor'
 import i18n from '@/lib/i18n'
 import * as product from '@/services/product'
 import { LiveSessionPage } from './LiveSessionPage'
+import { NotificationsPage } from './NotificationsPage'
 
 vi.mock('@/services/product', () => ({
   getSession: vi.fn(),
@@ -59,17 +61,26 @@ function renderRoute(backgroundMonitoringEnabled = false) {
   })
   const content = () => (
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/app/sessions/session-1/live']}>
-        <Routes>
-          <Route element={<Outlet context={{ backgroundMonitoringEnabled }} />}>
+      <NotificationProvider>
+        <MemoryRouter initialEntries={['/app/sessions/session-1/live']}>
+          <Link to="/app/notifications">Open inbox</Link>
+          <Routes>
             <Route
-              element={<LiveSessionPage />}
-              path="/app/sessions/:id/live"
+              element={<Outlet context={{ backgroundMonitoringEnabled }} />}
+            >
+              <Route
+                element={<LiveSessionPage />}
+                path="/app/sessions/:id/live"
+              />
+            </Route>
+            <Route
+              element={<h1>Summary</h1>}
+              path="/app/sessions/:id/summary"
             />
-          </Route>
-          <Route element={<h1>Summary</h1>} path="/app/sessions/:id/summary" />
-        </Routes>
-      </MemoryRouter>
+            <Route element={<NotificationsPage />} path="/app/notifications" />
+          </Routes>
+        </MemoryRouter>
+      </NotificationProvider>
     </QueryClientProvider>
   )
   const view = render(content())
@@ -159,7 +170,7 @@ describe('LiveSessionPage', () => {
     expect(screen.getByText(/โหมดนี้ถูกเลือกโดยผู้ใช้/)).toBeVisible()
     expect(screen.getByText('มองเห็นจุดอ้างอิงสำหรับโหมดนั่งครบ')).toBeVisible()
     expect(
-      screen.getByText('ยังไม่มี Baseline สำหรับเปรียบเทียบ')
+      screen.getByText('ยังไม่มีค่าอ้างอิงสำหรับเปรียบเทียบ')
     ).toBeVisible()
     expect(screen.queryByText('อยู่ในเกณฑ์ดี')).not.toBeInTheDocument()
     expect(screen.queryByText('ศีรษะ: ปกติ')).not.toBeInTheDocument()
@@ -402,12 +413,12 @@ describe('LiveSessionPage', () => {
     renderRoute()
 
     const calibrateButton = await screen.findByRole('button', {
-      name: 'ปรับเทียบ Baseline'
+      name: 'ปรับเทียบค่าอ้างอิง'
     })
     expect(calibrateButton).toBeEnabled()
 
     await user.click(calibrateButton)
-    expect(await screen.findByText(/กำลังเก็บค่า Baseline/)).toBeInTheDocument()
+    expect(await screen.findByText(/กำลังเก็บค่าอ้างอิง/)).toBeInTheDocument()
   })
 
   it('connects live baseline differences and removes them when tracking is lost', async () => {
@@ -430,7 +441,7 @@ describe('LiveSessionPage', () => {
     const user = userEvent.setup()
     const view = renderRoute()
     await user.click(
-      await screen.findByRole('button', { name: 'ปรับเทียบ Baseline' })
+      await screen.findByRole('button', { name: 'ปรับเทียบค่าอ้างอิง' })
     )
     for (let frame = 0; frame < CALIBRATION_SAMPLE_TARGET; frame++) {
       vi.mocked(poseTracking.usePoseTracking).mockReturnValue(
@@ -438,7 +449,7 @@ describe('LiveSessionPage', () => {
       )
       view.refresh()
     }
-    expect(await screen.findByText('ตัวเลขความต่างจาก Baseline')).toBeVisible()
+    expect(await screen.findByText('ตัวเลขความต่างจากค่าอ้างอิง')).toBeVisible()
     const tilted = landmarks.map((landmark, index) =>
       index === 8 ? { ...landmark, y: 0.21 } : landmark
     )
@@ -457,7 +468,7 @@ describe('LiveSessionPage', () => {
     view.refresh()
     expect(
       screen.getByText(
-        'ยังประเมินไม่ได้ — รอข้อมูลที่เชื่อถือได้และ Baseline ที่ใช้ได้'
+        'ยังประเมินไม่ได้ — รอข้อมูลที่เชื่อถือได้และค่าอ้างอิงที่ใช้ได้'
       )
     ).toBeVisible()
     expect(screen.queryByText('11.3°')).not.toBeInTheDocument()
@@ -590,6 +601,8 @@ describe('LiveSessionPage', () => {
     expect(
       await screen.findByRole('heading', { name: 'Summary' })
     ).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Open inbox' }))
+    expect(screen.getByRole('article')).toHaveTextContent('บันทึกเซสชันแล้ว')
   })
 
   it('displays a camera framing alert when the user is too close to camera', async () => {
@@ -710,5 +723,33 @@ describe('LiveSessionPage', () => {
     })
     expect(mutedToggle).toHaveAttribute('aria-pressed', 'false')
     expect(cancelMock).toHaveBeenCalled()
+  })
+  it('shows one inbox item for an active break reminder', async () => {
+    await i18n.changeLanguage('en')
+    const user = userEvent.setup()
+    const session = await product.getSession('session-1')
+    vi.mocked(product.getSession).mockResolvedValue({
+      ...session,
+      metrics: { ...session.metrics, duration_seconds: 901 }
+    })
+    updateSoundAlertPreferences({ breakIntervalMinutes: 15 })
+    renderRoute()
+    expect(
+      await screen.findByText(
+        'Time for an ergonomic break',
+        {},
+        { timeout: 2500 }
+      )
+    ).toBeVisible()
+    await screen.findByText('15:03', {}, { timeout: 3500 })
+    await user.click(screen.getByRole('link', { name: 'Open inbox' }))
+    const item = screen.getByRole('article')
+    expect(item).toHaveTextContent('Break reminder')
+    await user.click(
+      within(item).getByRole('button', { name: 'Mark Break reminder as read' })
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Mark all as read' })
+    ).toBeNull()
   })
 })

@@ -41,7 +41,7 @@ describe('ConsentPage', () => {
       screen.getByRole('heading', { name: 'ประมวลผลกล้องในอุปกรณ์' })
     ).toBeVisible()
     expect(
-      screen.getByRole('heading', { name: 'เก็บ session summary' })
+      screen.getByRole('heading', { name: 'เก็บสรุปเซสชัน' })
     ).toBeVisible()
     expect(screen.getByText(/โดยไม่เก็บการยืนยันโหมดนั่ง/)).toBeVisible()
 
@@ -51,7 +51,7 @@ describe('ConsentPage', () => {
     expect(submitBtn).toBeDisabled()
 
     const requiredCheckbox = screen.getByLabelText(
-      'ยอมรับการประมวลผลกล้องและการเก็บ session summary'
+      'ยอมรับการประมวลผลกล้องและการเก็บสรุปเซสชัน'
     )
     await user.click(requiredCheckbox)
 
@@ -76,7 +76,7 @@ describe('ConsentPage', () => {
     renderRoute()
 
     const requiredCheckbox = screen.getByLabelText(
-      'ยอมรับการประมวลผลกล้องและการเก็บ session summary'
+      'ยอมรับการประมวลผลกล้องและการเก็บสรุปเซสชัน'
     )
     await user.click(requiredCheckbox)
 
@@ -105,7 +105,7 @@ describe('ConsentPage', () => {
     expect(screen.queryByRole('heading', { name: /AI chat/ })).toBeNull()
 
     await user.click(
-      screen.getByLabelText('ยอมรับการประมวลผลกล้องและการเก็บ session summary')
+      screen.getByLabelText('ยอมรับการประมวลผลกล้องและการเก็บสรุปเซสชัน')
     )
     await user.click(
       screen.getByRole('button', { name: 'ยอมรับและดำเนินการต่อ' })

@@ -12,7 +12,7 @@ const session = {
   retention_until: '2027-11-01T00:00:00Z'
 }
 
-async function installFixtures(page: Page) {
+async function installFixtures(page: Page, initialDuration = 0) {
   let saveAttempts = 0
   const savedPayloads: unknown[] = []
   await page.addInitScript(() => {
@@ -103,7 +103,7 @@ async function installFixtures(page: Page) {
                 status: 'completed',
                 completed_at: session.started_at
               }
-            : session
+            : { ...session, elapsed_seconds: initialDuration }
       })
     } else {
       await route.abort()
@@ -116,6 +116,52 @@ async function cameraCalls(page: Page) {
   return page.evaluate(
     () => (window as unknown as { __cameraCalls: number }).__cameraCalls
   )
+}
+
+for (const width of [320, 768, 1024, 1440]) {
+  test(`notifications show real events and unread counts at ${width}px`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await installFixtures(page, 1501)
+    await page.goto(`/app/sessions/${id}/live`)
+    const menu = page.getByRole('button', { name: /^เมนูบัญชี/ })
+    await expect(menu).toHaveAccessibleName(/ยังไม่ได้อ่าน 1 รายการ/)
+    const finish = page.getByRole('button', { name: 'จบเซสชัน' })
+    await finish.click()
+    const alert = page.getByRole('alert')
+    await expect(alert).toContainText('บันทึกเซสชันไม่สำเร็จ')
+    await expect(menu).toHaveAccessibleName(/ยังไม่ได้อ่าน 1 รายการ/)
+    await alert.getByRole('button', { name: 'ลองอีกครั้ง' }).click()
+    await expect(menu).toHaveAccessibleName(/ยังไม่ได้อ่าน 2 รายการ/)
+
+    if (width < 1024) {
+      await page.getByRole('button', { name: 'เปิดเมนู' }).click()
+    }
+    await menu.press('Enter')
+    await page
+      .getByRole('menuitem', { name: 'การแจ้งเตือน 2 รายการยังไม่ได้อ่าน' })
+      .press('Enter')
+    const items = page.getByRole('article')
+    await expect(items).toHaveCount(2)
+    await expect(items.nth(0)).toContainText('บันทึกเซสชันแล้ว')
+    await expect(items.nth(1)).toContainText('เตือนพัก')
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%'
+    })
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth)
+    ).toBeLessThanOrEqual(width)
+    await page.getByRole('button', { name: 'อ่านทั้งหมดแล้ว' }).press('Enter')
+    await expect(menu).toHaveAccessibleName('เมนูบัญชี')
+    await page
+      .getByRole('button', { name: 'ยังไม่ได้อ่าน', exact: true })
+      .press('Enter')
+    await expect(
+      page.getByRole('heading', { name: 'ไม่มีรายการในตัวกรองนี้' })
+    ).toBeVisible()
+  })
 }
 
 for (const width of [320, 768, 1024, 1440]) {

@@ -325,9 +325,7 @@ test('new user completes registration and consent', async ({ page }) => {
   }
   await page.addStyleTag({ content: 'html { font-size: revert }' })
   await page.setViewportSize({ width: 1280, height: 1000 })
-  await page
-    .getByLabel('ยอมรับการประมวลผลกล้องและการเก็บ session summary')
-    .check()
+  await page.getByLabel('ยอมรับการประมวลผลกล้องและการเก็บสรุปเซสชัน').check()
   await page.getByRole('button', { name: 'ยอมรับและดำเนินการต่อ' }).click()
 
   await expect(

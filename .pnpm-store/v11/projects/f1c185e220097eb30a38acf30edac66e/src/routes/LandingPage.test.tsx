@@ -32,7 +32,7 @@ describe('LandingPage', () => {
       })
     ).toBeInTheDocument()
 
-    expect(screen.getByText('Real-Time Sitting Monitoring')).toBeVisible()
+    expect(screen.getByText('ติดตามการนั่งแบบเรียลไทม์')).toBeVisible()
     expect(
       screen.getByText(/ติดตามขณะนั่งและตรวจความพร้อมของจุดอ้างอิง/)
     ).toBeVisible()

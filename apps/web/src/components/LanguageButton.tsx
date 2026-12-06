@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
+import { changeAppLanguage } from '@/lib/i18n'
+
 export function LanguageButton({
   appearance = 'default'
 }: {
@@ -7,10 +9,6 @@ export function LanguageButton({
 }) {
   const { t, i18n } = useTranslation()
   const activeLanguage = i18n.resolvedLanguage === 'en' ? 'en' : 'th'
-  const changeLanguage = (language: 'th' | 'en') => {
-    void i18n.changeLanguage(language)
-    document.documentElement.lang = language
-  }
   return (
     <div
       aria-label={t('common.languageSelector')}
@@ -41,10 +39,10 @@ export function LanguageButton({
                   : 'text-slate-600 hover:bg-slate-100'
             }`}
             key={language}
-            onClick={() => changeLanguage(language)}
+            onClick={() => changeAppLanguage(language)}
             type="button"
           >
-            {language === 'th' ? 'TH' : 'EN'}
+            {language === 'th' ? 'ไทย' : 'EN'}
           </button>
         )
       })}

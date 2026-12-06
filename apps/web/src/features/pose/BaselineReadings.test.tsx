@@ -53,7 +53,7 @@ describe('BaselineReadings', () => {
     rerender(<BaselineReadings baseline={baseline} metrics={null} />)
     expect(
       screen.getByText(
-        'ยังประเมินไม่ได้ — รอข้อมูลที่เชื่อถือได้และ Baseline ที่ใช้ได้'
+        'ยังประเมินไม่ได้ — รอข้อมูลที่เชื่อถือได้และค่าอ้างอิงที่ใช้ได้'
       )
     ).toBeVisible()
     expect(
