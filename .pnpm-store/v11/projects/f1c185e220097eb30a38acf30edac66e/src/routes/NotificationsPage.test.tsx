@@ -29,7 +29,7 @@ describe('NotificationsPage', () => {
       screen.getByRole('heading', { name: 'ยังไม่มีการแจ้งเตือนจริง' })
     ).toBeVisible()
     expect(
-      screen.getByText(/ระบบจะไม่สร้างเหตุการณ์ตัวอย่างแทนข้อมูลจริง/)
+      screen.getByText(/เมื่อถึงเวลาพักตามที่ตั้งไว้หรือบันทึกเซสชันสำเร็จ/)
     ).toBeVisible()
     expect(
       screen.queryByText('ข้อเสนอแนะในการปรับท่านั่ง')

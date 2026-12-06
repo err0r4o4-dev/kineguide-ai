@@ -84,14 +84,16 @@ test('Line chart uses straight segments with no markers and keeps its summary al
   }))
   await installAPI(page, sessions)
   await page.goto('/app/history')
-  await page.getByRole('button', { name: 'Line', exact: true }).click()
+  await page.getByRole('button', { name: 'กราฟเส้น', exact: true }).click()
   const chart = page.getByRole('img', {
     name: 'เวลาที่บันทึกแยกตามวันเริ่มเซสชัน'
   })
   await expect(chart.locator('path')).toHaveAttribute('d', / L /)
   await expect(chart.locator('circle')).toHaveCount(0)
   await expect(chart.locator('rect')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Bar + Line', exact: true }).click()
+  await page
+    .getByRole('button', { name: 'กราฟแท่งและกราฟเส้น', exact: true })
+    .click()
   await expect(chart.locator('path')).toHaveAttribute('d', / L /)
   await expect(chart.locator('path')).not.toHaveAttribute('d', / C /)
   await expect(chart.locator('circle')).toHaveCount(0)

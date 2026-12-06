@@ -3,6 +3,7 @@ import { Activity, Bot, Database, Globe2, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { LogoMark } from '@/components/LogoMark'
+import { changeAppLanguage } from '@/lib/i18n'
 import { getSystemStatus } from '@/services/system'
 
 type CardState = 'ok' | 'unavailable' | 'unknown'
@@ -55,8 +56,7 @@ export function StatusPage() {
 
   const toggleLanguage = () => {
     const language = i18n.resolvedLanguage === 'th' ? 'en' : 'th'
-    void i18n.changeLanguage(language)
-    document.documentElement.lang = language
+    changeAppLanguage(language)
   }
 
   return (

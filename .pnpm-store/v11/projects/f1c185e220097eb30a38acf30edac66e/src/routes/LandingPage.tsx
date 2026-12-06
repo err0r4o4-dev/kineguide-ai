@@ -7,7 +7,6 @@ import {
   ClipboardCheck,
   Database,
   LayoutGrid,
-  MessageCircle,
   ShieldCheck,
   TriangleAlert
 } from 'lucide-react'
@@ -75,12 +74,6 @@ export function LandingPage() {
       title: t('landing.movementTitle'),
       body: t('landing.movementBody'),
       href: auth.user ? '/app/monitor' : primaryPath
-    },
-    {
-      icon: MessageCircle,
-      title: t('landing.aiTitle'),
-      body: t('landing.aiBody'),
-      href: auth.user ? '/app/chat' : primaryPath
     },
     {
       icon: ChartNoAxesCombined,
@@ -266,7 +259,7 @@ export function LandingPage() {
                 {t('landing.capabilitiesBody')}
               </p>
             </div>
-            <div className="mt-8 grid gap-4 lg:grid-cols-3">
+            <div className="mt-8 grid gap-4 md:grid-cols-2">
               {capabilities.map(({ icon: Icon, title, body, href }) => (
                 <article
                   className="kg-card kg-card-interactive flex min-h-64 flex-col p-6"

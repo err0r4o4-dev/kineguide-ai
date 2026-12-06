@@ -68,7 +68,34 @@ test('starts in English when browser preferences cannot be read', async ({
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 })
 
-test('changes language without storage, keeps it across navigation, and resets on reload', async ({
+test('keeps the selected language across navigation and reload', async ({
+  page
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'languages', { get: () => ['en-US'] })
+  })
+  await page.goto('/')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await page.getByRole('button', { name: 'ไทย', exact: true }).click()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'th')
+  await expect(page.locator('main')).toContainText('ติดตามการนั่งแบบเรียลไทม์')
+  await page.locator('header a[href="/login"]').click()
+  await expect(page).toHaveURL(/\/login$/)
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'th')
+  await expect(
+    page.getByRole('heading', { name: 'ยินดีต้อนรับ', exact: true })
+  ).toBeVisible()
+  await page.getByRole('link', { name: 'KineGuide AI' }).click()
+  await expect(
+    page.getByRole('button', { name: 'ไทย', exact: true })
+  ).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'English', exact: true }).click()
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+})
+
+test('changes language when storage is blocked and uses browser language on reload', async ({
   page
 }) => {
   const pageErrors: string[] = []

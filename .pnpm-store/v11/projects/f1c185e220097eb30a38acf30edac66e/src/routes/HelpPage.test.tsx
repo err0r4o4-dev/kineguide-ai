@@ -27,15 +27,9 @@ describe('HelpPage', () => {
     expect(
       screen.getByRole('heading', { name: 'ความหมายของสถานะการตรวจจับ' })
     ).toBeVisible()
-    expect(screen.getByText('อยู่ในแนวอ้างอิง (Good alignment)')).toBeVisible()
-    expect(
-      screen.getByText('ควรขยับปรับท่านั่ง (Needs adjustment)')
-    ).toBeVisible()
-    expect(
-      screen.getByText(
-        'ความเชื่อมั่นต่ำ / ประเมินไม่ได้ (Low confidence / Unable to assess)'
-      )
-    ).toBeVisible()
+    expect(screen.getByText('อยู่ในแนวอ้างอิง')).toBeVisible()
+    expect(screen.getByText('ควรขยับปรับท่านั่ง')).toBeVisible()
+    expect(screen.getByText('ความเชื่อมั่นต่ำ / ประเมินไม่ได้')).toBeVisible()
     expect(
       screen.getByRole('link', { name: 'ไปหน้าตรวจความพร้อมของกล้อง' })
     ).toHaveAttribute('href', '/app/monitor')

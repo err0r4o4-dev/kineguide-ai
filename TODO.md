@@ -14,3 +14,8 @@
 - [ ] T06 finish retry and ownership
 - [ ] T07 legacy compatibility inventory
 - [/] T08 verification and review; scoped review passed, full Go suite still fails
+
+## Pause AI chat in the web demo
+- [x] Add regression cases for the landing, first-use consent, and old chat URL. Both focused unit tests failed for the expected reasons before implementation.
+- [x] Hide chat surfaces while preserving the Go API and existing data.
+- [/] Web format, lint, typecheck, build and 336 unit tests passed. Chromium reached the dashboard after first-use consent (including 200% text at 320/768/1024/1440 px); the registration journey then failed on the old camera-button label. The separate authenticated journey reached /app/help from /app/chat. Full product-flow verification is pending.

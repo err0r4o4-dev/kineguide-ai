@@ -7,7 +7,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { useNotifications } from '@/features/notifications/NotificationContext'
 
 export function NotificationsPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { notifications, unreadCount, markAllRead, markRead } =
     useNotifications()
   const [filter, setFilter] = useState<
@@ -19,6 +19,10 @@ export function NotificationsPage() {
     if (filter === 'activity') return item.category === 'activity'
     if (filter === 'system') return item.category === 'system'
     return true
+  })
+  const dateTime = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
+    dateStyle: 'medium',
+    timeStyle: 'short'
   })
 
   return (
@@ -43,7 +47,7 @@ export function NotificationsPage() {
       {notifications.length > 0 && (
         <div
           aria-label={t('notifications.filters')}
-          className="mt-8 flex gap-2 overflow-x-auto pb-2"
+          className="mt-8 flex flex-wrap gap-2 pb-2"
           role="group"
         >
           <FilterButton
@@ -83,15 +87,23 @@ export function NotificationsPage() {
               <BellOff aria-hidden="true" size={29} />
             </span>
             <h2 className="mt-5 text-xl font-bold text-slate-950">
-              {t('notifications.empty')}
+              {t(
+                notifications.length
+                  ? 'notifications.emptyFilter'
+                  : 'notifications.empty'
+              )}
             </h2>
-            <p className="mt-2 max-w-md text-sm leading-6 text-slate-600">
-              {t('notifications.emptyBody')}
-            </p>
-            <Link className="kg-button-primary mt-6" to="/app/monitor">
-              {t('dashboard.start')}
-              <ChevronRight aria-hidden="true" size={18} />
-            </Link>
+            {notifications.length === 0 && (
+              <>
+                <p className="mt-2 max-w-md text-sm leading-6 text-slate-600">
+                  {t('notifications.emptyBody')}
+                </p>
+                <Link className="kg-button-primary mt-6" to="/app/monitor">
+                  {t('dashboard.start')}
+                  <ChevronRight aria-hidden="true" size={18} />
+                </Link>
+              </>
+            )}
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
@@ -108,43 +120,37 @@ export function NotificationsPage() {
                   </span>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                     <p
                       className={`text-sm font-semibold ${!item.read ? 'text-slate-900' : 'text-slate-700'}`}
                     >
-                      {t(item.titleKey)}
+                      {t(`notifications.events.${item.event}.title`)}
                     </p>
-                    <p className="shrink-0 whitespace-nowrap text-xs text-slate-500">
-                      {t(item.timeKey)}
-                    </p>
+                    <time
+                      className="text-xs text-slate-500"
+                      dateTime={new Date(item.createdAt).toISOString()}
+                    >
+                      {dateTime.format(item.createdAt)}
+                    </time>
                   </div>
                   <p
                     className={`mt-1 text-sm ${!item.read ? 'text-slate-700' : 'text-slate-500'}`}
                   >
-                    {t(item.bodyKey)}
+                    {t(`notifications.events.${item.event}.body`)}
                   </p>
                   {!item.read && (
                     <button
                       aria-label={t('notifications.markOneRead', {
-                        title: t(item.titleKey)
+                        title: t(`notifications.events.${item.event}.title`)
                       })}
-                      className="mt-3 text-xs font-bold text-teal-800 underline decoration-teal-300 underline-offset-4"
+                      className="mt-1 min-h-11 text-xs font-bold text-teal-800 underline decoration-teal-300 underline-offset-4"
                       onClick={() => markRead(item.id)}
                       type="button"
                     >
-                      {t('notifications.markAllRead')}
+                      {t('notifications.markRead')}
                     </button>
                   )}
                 </div>
-                {item.actionTo && (
-                  <Link
-                    aria-label={t(item.actionKey ?? item.titleKey)}
-                    className="grid size-11 shrink-0 place-items-center self-center rounded-xl text-slate-500 no-underline hover:bg-slate-100 hover:text-teal-800"
-                    to={item.actionTo}
-                  >
-                    <ChevronRight aria-hidden="true" size={20} />
-                  </Link>
-                )}
               </article>
             ))}
           </div>
@@ -165,6 +171,7 @@ function FilterButton({
 }) {
   return (
     <button
+      aria-pressed={active}
       className={active ? 'kg-filter-active' : 'kg-filter'}
       onClick={onClick}
       type="button"

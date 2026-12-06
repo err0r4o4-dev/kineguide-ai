@@ -120,7 +120,7 @@ describe('SettingsPage', () => {
       screen.getByRole('heading', { name: 'บัญชีที่เชื่อมต่อ' })
     ).toBeVisible()
     expect(
-      screen.getByRole('heading', { name: 'จัดการ consent' })
+      screen.getByRole('heading', { name: 'จัดการความยินยอม' })
     ).toBeVisible()
     expect(
       screen.getByRole('heading', { name: 'ลบบัญชีและข้อมูลทั้งหมด' })
@@ -152,7 +152,7 @@ describe('SettingsPage', () => {
     vi.mocked(notification.confirmNotification).mockResolvedValue(true)
     renderRoute()
 
-    const revokeBtn = screen.getByRole('button', { name: 'ถอน consent' })
+    const revokeBtn = screen.getByRole('button', { name: 'ถอนความยินยอม' })
     await user.click(revokeBtn)
 
     expect(notification.confirmNotification).toHaveBeenCalled()

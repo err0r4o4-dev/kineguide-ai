@@ -72,7 +72,7 @@ export function DashboardPage() {
                 <DashboardStat
                   icon={Clock3}
                   label={t('dashboard.time')}
-                  value={formatDuration(query.data.total_seconds)}
+                  value={formatDuration(query.data.total_seconds, language)}
                 />
               </div>
             </div>
@@ -195,7 +195,10 @@ function RecentActivity({ sessions }: { sessions: PostureSession[] }) {
               </span>
             </span>
             <span className="text-xs tabular-nums text-slate-500 sm:text-sm">
-              {formatDuration(session.metrics.duration_seconds)}
+              {formatDuration(
+                session.metrics.duration_seconds,
+                i18n.resolvedLanguage ?? 'th'
+              )}
             </span>
             <ArrowRight
               aria-hidden="true"

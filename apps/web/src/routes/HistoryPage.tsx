@@ -589,7 +589,8 @@ export function HistoryPage() {
                               />
                               {t('history.savedTime', {
                                 duration: formatDuration(
-                                  session.metrics.duration_seconds
+                                  session.metrics.duration_seconds,
+                                  language
                                 )
                               })}
                             </span>

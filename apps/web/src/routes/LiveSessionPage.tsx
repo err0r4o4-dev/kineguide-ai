@@ -26,6 +26,7 @@ import { SafetyNotice } from '@/components/SafetyNotice'
 import { useCamera, type CameraState } from '@/features/camera/useCamera'
 import { SessionClock } from '@/features/monitor/sessionClock'
 import { useMonitoringPreference } from '@/features/monitor/useMonitoringPreference'
+import { useNotifications } from '@/features/notifications/NotificationContext'
 import { useSoundAlertPreferences } from '@/features/notifications/soundAlertPreferences'
 import {
   getCalibrationFailureReasonKey,
@@ -43,7 +44,7 @@ import {
   type PoseTrackingStatus
 } from '@/features/pose/usePoseTracking'
 import { BreakReminderEngine } from '@/features/reminders/breakReminderEngine'
-import { formatDuration } from '@/lib/format'
+import { formatDuration, formatTime } from '@/lib/format'
 import { getSession, updateSession } from '@/services/product'
 
 type TechnicalTone = 'neutral' | 'ready' | 'caution' | 'error'
@@ -56,7 +57,9 @@ interface TechnicalStatus {
 export function LiveSessionPage() {
   const { id = '' } = useParams()
   const { t, i18n } = useTranslation()
+  const language = i18n.resolvedLanguage ?? 'th'
   const navigate = useNavigate()
+  const { publish } = useNotifications()
   const camera = useCamera()
   const stopCamera = camera.stop
   const { preferences: soundPreferences, toggleEnabled: toggleSound } =
@@ -86,6 +89,7 @@ export function LiveSessionPage() {
     reminderEngineRef.current = new BreakReminderEngine()
   }
   const [breakDue, setBreakDue] = useState(false)
+  const publishedBreak = useRef(false)
 
   useEffect(() => {
     const engine = reminderEngineRef.current
@@ -105,6 +109,20 @@ export function LiveSessionPage() {
     queryFn: ({ signal }) => getSession(id, signal),
     enabled: id.length > 0
   })
+
+  useEffect(() => {
+    if (!breakDue) {
+      publishedBreak.current = false
+    } else if (
+      !publishedBreak.current &&
+      !paused &&
+      !finishRequested &&
+      session.data?.status === 'active'
+    ) {
+      publishedBreak.current = true
+      publish('breakReminder')
+    }
+  }, [breakDue, finishRequested, paused, publish, session.data?.status])
 
   useEffect(() => {
     if (
@@ -236,6 +254,7 @@ export function LiveSessionPage() {
       }
       finishPayloadRef.current = payload
       await updateSession(id, payload)
+      publish('sessionSaved')
       navigate(`/app/sessions/${id}/summary`)
     } catch {
       setSaveError(true)
@@ -298,7 +317,7 @@ export function LiveSessionPage() {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex min-h-11 items-center gap-3 rounded-xl border border-white/15 bg-white/10 px-4 font-semibold tabular-nums text-white shadow-sm">
-            {formatDuration(seconds)}
+            {formatDuration(seconds, language)}
           </div>
           <button
             aria-pressed={soundPreferences.enabled}
@@ -674,9 +693,10 @@ export function LiveSessionPage() {
                   <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
                     <Clock aria-hidden="true" size={12} />
                     {t('session.calibratedAt')}{' '}
-                    {new Date(
-                      monitor.calibrationState.baseline.calibratedAt
-                    ).toLocaleTimeString()}
+                    {formatTime(
+                      monitor.calibrationState.baseline.calibratedAt,
+                      language
+                    )}
                   </p>
                 </div>
               )}

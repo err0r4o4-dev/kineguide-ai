@@ -108,7 +108,7 @@ describe('HistoryPage', () => {
     )
     expect(chart.querySelectorAll('circle')).toHaveLength(0)
 
-    await user.click(screen.getByRole('button', { name: 'Line' }))
+    await user.click(screen.getByRole('button', { name: 'กราฟเส้น' }))
     expect(chart.querySelector('path')).toHaveAttribute(
       'd',
       expect.stringMatching(/^M [\d.]+ [\d.]+ L [\d.]+ [\d.]+ L [\d.]+ [\d.]+$/)
@@ -124,7 +124,9 @@ describe('HistoryPage', () => {
         .map((cell) => cell.textContent)
     ).toEqual(['2', '300'])
 
-    await user.click(screen.getByRole('button', { name: 'Bar + Line' }))
+    await user.click(
+      screen.getByRole('button', { name: 'กราฟแท่งและกราฟเส้น' })
+    )
     expect(chart.querySelector('path')).toHaveAttribute(
       'd',
       expect.stringMatching(/^M [\d.]+ [\d.]+ L [\d.]+ [\d.]+ L [\d.]+ [\d.]+$/)
@@ -139,7 +141,7 @@ describe('HistoryPage', () => {
     const chart = await screen.findByRole('img', {
       name: i18n.t('analytics.chart')
     })
-    await user.click(screen.getByRole('button', { name: 'Line' }))
+    await user.click(screen.getByRole('button', { name: 'กราฟเส้น' }))
     expect(chart.querySelectorAll('circle')).toHaveLength(1)
     expect(chart.querySelectorAll('rect')).toHaveLength(0)
   })
@@ -385,9 +387,11 @@ describe('HistoryPage', () => {
     expect(screen.getByText('สรุปช่วงเวลา')).toBeVisible()
     expect(screen.getByText('ระยะเวลาเฉลี่ยต่อครั้ง')).toBeVisible()
 
-    const comboButton = screen.getByRole('button', { name: 'Bar + Line' })
-    const barButton = screen.getByRole('button', { name: 'Bar' })
-    const lineButton = screen.getByRole('button', { name: 'Line' })
+    const comboButton = screen.getByRole('button', {
+      name: 'กราฟแท่งและกราฟเส้น'
+    })
+    const barButton = screen.getByRole('button', { name: 'กราฟแท่ง' })
+    const lineButton = screen.getByRole('button', { name: 'กราฟเส้น' })
     expect(comboButton).toHaveAttribute('aria-pressed', 'true')
     await user.click(barButton)
     expect(barButton).toHaveAttribute('aria-pressed', 'true')

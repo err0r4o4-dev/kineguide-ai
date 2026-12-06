@@ -22,6 +22,7 @@ import { getSession } from '@/services/product'
 export function SessionSummaryPage() {
   const { id = '' } = useParams()
   const { t, i18n } = useTranslation()
+  const language = i18n.resolvedLanguage ?? 'th'
   const query = useQuery({
     queryKey: ['session', id],
     queryFn: ({ signal }) => getSession(id, signal)
@@ -84,7 +85,10 @@ export function SessionSummaryPage() {
               {t('session.elapsed')}
             </p>
             <p className="mt-1 text-2xl font-bold tabular-nums">
-              {formatDuration(query.data?.metrics.duration_seconds ?? 0)}
+              {formatDuration(
+                query.data?.metrics.duration_seconds ?? 0,
+                language
+              )}
             </p>
           </div>
 
@@ -117,7 +121,10 @@ export function SessionSummaryPage() {
                     {t('session.goodAlignmentDuration')}
                   </p>
                   <p className="mt-1 text-lg font-bold tabular-nums text-teal-800">
-                    {formatDuration(postureSummary.good_alignment_seconds)}
+                    {formatDuration(
+                      postureSummary.good_alignment_seconds,
+                      language
+                    )}
                   </p>
                 </div>
                 <div className="rounded-xl bg-white p-3 border border-teal-100">
@@ -125,7 +132,10 @@ export function SessionSummaryPage() {
                     {t('session.needsAdjustmentDuration')}
                   </p>
                   <p className="mt-1 text-lg font-bold tabular-nums text-amber-800">
-                    {formatDuration(postureSummary.needs_adjustment_seconds)}
+                    {formatDuration(
+                      postureSummary.needs_adjustment_seconds,
+                      language
+                    )}
                   </p>
                 </div>
                 <div className="rounded-xl bg-white p-3 border border-teal-100">
@@ -206,7 +216,7 @@ export function SessionSummaryPage() {
                     <div key={label}>
                       <dt className="text-sm text-slate-600">{t(label)}</dt>
                       <dd className="mt-1 font-semibold tabular-nums text-slate-900">
-                        {formatDuration(seconds)}
+                        {formatDuration(seconds, language)}
                       </dd>
                     </div>
                   ))}

@@ -1,8 +1,10 @@
-import { type ReactNode, useMemo, useState } from 'react'
+import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react'
 
 import {
   NotificationContext,
-  type NotificationContextValue
+  type AppNotification,
+  type NotificationContextValue,
+  type NotificationEvent
 } from './NotificationContext'
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
@@ -14,6 +16,17 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     progressSummary: true,
     systemUpdates: true
   })
+  const nextId = useRef(0)
+  const publish = useCallback((event: NotificationEvent) => {
+    const item: AppNotification = {
+      id: ++nextId.current,
+      category: event === 'breakReminder' ? 'activity' : 'system',
+      event,
+      createdAt: Date.now(),
+      read: false
+    }
+    setNotifications((current) => [item, ...current].slice(0, 50))
+  }, [])
 
   const value = useMemo<NotificationContextValue>(
     () => ({
@@ -21,6 +34,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       unreadCount: notifications.filter((notification) => !notification.read)
         .length,
       preferences,
+      publish,
       markAllRead: () =>
         setNotifications((current) =>
           current.map((notification) => ({ ...notification, read: true }))
@@ -39,7 +53,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           [key]: !current[key]
         }))
     }),
-    [notifications, preferences]
+    [notifications, preferences, publish]
   )
 
   return (

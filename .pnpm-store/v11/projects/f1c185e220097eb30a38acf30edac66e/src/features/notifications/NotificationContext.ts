@@ -1,20 +1,13 @@
 import { createContext, useContext } from 'react'
 
 export type NotificationCategory = 'activity' | 'system'
-export type NotificationGroup = 'today' | 'yesterday' | 'earlier'
-export type NotificationIcon =
-  'calendar' | 'camera' | 'check' | 'message' | 'shield' | 'trend'
+export type NotificationEvent = 'breakReminder' | 'sessionSaved'
 
 export type AppNotification = {
-  id: string
+  id: number
   category: NotificationCategory
-  group: NotificationGroup
-  icon: NotificationIcon
-  titleKey: string
-  bodyKey: string
-  timeKey: string
-  actionKey?: string
-  actionTo?: string
+  event: NotificationEvent
+  createdAt: number
   read: boolean
 }
 
@@ -24,9 +17,10 @@ export type PreferenceKey =
 export type NotificationContextValue = {
   notifications: AppNotification[]
   unreadCount: number
+  publish: (event: NotificationEvent) => void
   preferences: Record<PreferenceKey, boolean>
   markAllRead: () => void
-  markRead: (id: string) => void
+  markRead: (id: number) => void
   togglePreference: (key: PreferenceKey) => void
 }
 
