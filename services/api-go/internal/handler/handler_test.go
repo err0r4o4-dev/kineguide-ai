@@ -39,6 +39,20 @@ func TestHealth(t *testing.T) {
 	assert.NotEmpty(t, response.Header().Get("X-Request-ID"))
 }
 
+func TestVersionedHealthUsesV1Prefix(t *testing.T) {
+	router := testRouter(Dependencies{})
+
+	request := httptest.NewRequest(http.MethodGet, "/v1/health", nil)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	require.Equal(t, http.StatusOK, response.Code)
+
+	legacyRequest := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
+	legacyResponse := httptest.NewRecorder()
+	router.ServeHTTP(legacyResponse, legacyRequest)
+	require.Equal(t, http.StatusNotFound, legacyResponse.Code)
+}
+
 func TestReadinessWhenDependenciesAreReady(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/ready", nil)
 	response := httptest.NewRecorder()
@@ -61,4 +75,17 @@ func TestOpenAPI(t *testing.T) {
 	testRouter(Dependencies{}).ServeHTTP(response, request)
 	require.Equal(t, http.StatusOK, response.Code)
 	assert.JSONEq(t, openAPIDocument, response.Body.String())
+}
+
+func TestDocsUsesScalarAPIReference(t *testing.T) {
+	request := httptest.NewRequest(http.MethodGet, "/docs", nil)
+	response := httptest.NewRecorder()
+	testRouter(Dependencies{}).ServeHTTP(response, request)
+
+	require.Equal(t, http.StatusOK, response.Code)
+	assert.Equal(t, "text/html; charset=utf-8", response.Header().Get("Content-Type"))
+	assert.Contains(t, response.Body.String(), "<title>KineGuide AI API Reference</title>")
+	assert.Contains(t, response.Body.String(), `id="api-reference"`)
+	assert.Contains(t, response.Body.String(), `data-url="/openapi.json"`)
+	assert.NotContains(t, response.Body.String(), "swagger-ui-dist")
 }

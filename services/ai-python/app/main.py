@@ -4,7 +4,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
+from app.api.routes.chat import router as chat_router
 from app.api.routes.health import router as health_router
+from app.api.routes.pose import router as pose_router
 from app.core.config import get_settings
 from app.providers.factory import create_provider
 
@@ -29,6 +31,8 @@ def create_app() -> FastAPI:
     )
     application.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
     application.include_router(health_router)
+    application.include_router(chat_router)
+    application.include_router(pose_router)
     return application
 
 

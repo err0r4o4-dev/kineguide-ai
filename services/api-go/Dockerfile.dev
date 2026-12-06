@@ -1,0 +1,24 @@
+FROM golang:1.26-alpine
+
+ARG AIR_VERSION=v1.67.3
+
+RUN go install github.com/air-verse/air@${AIR_VERSION} \
+    && addgroup -S kineguide \
+    && adduser -S -G kineguide kineguide
+
+WORKDIR /workspace/services/api-go
+
+ENV GOCACHE=/home/kineguide/.cache/go-build
+
+COPY services/api-go/go.mod services/api-go/go.sum ./
+RUN mkdir -p /tmp/air "${GOCACHE}" \
+    && go mod download
+
+COPY services/api-go ./
+RUN go build -p=1 -o /tmp/air/api ./cmd/server \
+    && chown -R kineguide:kineguide /go/pkg /tmp/air /home/kineguide /workspace
+
+USER kineguide:kineguide
+EXPOSE 8080
+
+CMD ["air", "-c", ".air.toml"]

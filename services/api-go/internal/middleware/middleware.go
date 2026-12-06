@@ -30,6 +30,9 @@ func StructuredLogger(logger *slog.Logger) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		started := time.Now()
 		c.Next()
+		if c.Request.Method == http.MethodGet && c.Request.URL.Path == "/health" && c.Writer.Status() < http.StatusBadRequest {
+			return
+		}
 		logger.Info("http_request",
 			"method", c.Request.Method,
 			"path", c.Request.URL.Path,
@@ -75,6 +78,7 @@ func CORS(allowedOrigins []string) gin.HandlerFunc {
 		origin := c.GetHeader("Origin")
 		if _, ok := allowed[origin]; ok {
 			c.Header("Access-Control-Allow-Origin", origin)
+			c.Header("Access-Control-Allow-Credentials", "true")
 			c.Header("Vary", "Origin")
 			c.Header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Request-ID")
 			c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")

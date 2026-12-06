@@ -1,0 +1,3466 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "KineGuide AI Main API",
+    "version": "0.2.0",
+    "description": "Public Go API for the privacy-preserving KineGuide educational prototype. Raw camera frames, images, and video are explicitly excluded from every request."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080",
+      "description": "Direct local development"
+    }
+  ],
+  "security": [],
+  "tags": [
+    {
+      "name": "System",
+      "description": "Liveness and dependency readiness."
+    },
+    {
+      "name": "Authentication",
+      "description": "Account sessions and user ownership."
+    },
+    {
+      "name": "Consent",
+      "description": "Versioned consent records and withdrawal."
+    },
+    {
+      "name": "Assessment",
+      "description": "Bounded structured answers without clinical interpretation."
+    },
+    {
+      "name": "Health Profile",
+      "description": "Account-owned self-reported profile data stored without clinical interpretation."
+    },
+    {
+      "name": "Exercises",
+      "description": "Non-prescriptive movement demos pending clinical review."
+    },
+    {
+      "name": "Sessions",
+      "description": "Minimal user-owned activity summaries."
+    },
+    {
+      "name": "Educational Clinical Flow",
+      "description": "Demo-only screening and pending-review movement metadata with no clinical decision."
+    },
+    {
+      "name": "Conversations",
+      "description": "Account-scoped AI chat history retained until the user deletes the conversation or account."
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "getHealth",
+        "tags": [
+          "System"
+        ],
+        "summary": "Check Go API liveness",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Health"
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "operationId": "getReadiness",
+        "tags": [
+          "System"
+        ],
+        "summary": "Check dependency readiness",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/SystemStatus"
+          },
+          "503": {
+            "$ref": "#/components/responses/SystemStatus"
+          }
+        }
+      }
+    },
+    "/v1/health": {
+      "get": {
+        "operationId": "getVersionedHealth",
+        "tags": [
+          "System"
+        ],
+        "summary": "Check versioned Go API liveness",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Health"
+          }
+        }
+      }
+    },
+    "/v1/system/status": {
+      "get": {
+        "operationId": "getSystemStatus",
+        "tags": [
+          "System"
+        ],
+        "summary": "Get individual dependency states",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/SystemStatus"
+          }
+        }
+      }
+    },
+    "/v1/auth/register": {
+      "post": {
+        "operationId": "registerAccount",
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Create an account and refresh session",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Account created; rotating refresh token is set as an HttpOnly cookie.",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/auth/login": {
+      "post": {
+        "operationId": "login",
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Sign in with email and password",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in; rotating refresh token is set as an HttpOnly cookie.",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/auth/refresh": {
+      "post": {
+        "operationId": "refreshSession",
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Rotate a refresh token and issue a new access token",
+        "description": "Uses the HttpOnly `kg_refresh` cookie sent automatically by the browser.",
+        "responses": {
+          "200": {
+            "description": "Access token refreshed and refresh cookie rotated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/auth/logout": {
+      "post": {
+        "operationId": "logout",
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Revoke the refresh session",
+        "description": "Revokes the session identified by the HttpOnly `kg_refresh` cookie when present.",
+        "responses": {
+          "204": {
+            "description": "Refresh session revoked."
+          }
+        }
+      }
+    },
+    "/v1/auth/providers": {
+      "get": {
+        "operationId": "listOAuthProviders",
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "List configured social sign-in providers",
+        "responses": {
+          "200": {
+            "description": "Provider availability without credentials or internal configuration.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "providers"
+                  ],
+                  "properties": {
+                    "providers": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OAuthProviderAvailability"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/oauth/{provider}/start": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/OAuthProvider"
+        }
+      ],
+      "get": {
+        "operationId": "startOAuthLogin",
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Start authorization-code social sign-in",
+        "description": "Sets a short-lived HttpOnly state cookie and redirects to the provider. No provider token is returned to the browser.",
+        "responses": {
+          "302": {
+            "description": "Redirect to the configured provider authorization page.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              },
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/auth/oauth/{provider}/callback": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/OAuthProvider"
+        },
+        {
+          "name": "code",
+          "in": "query",
+          "schema": {
+            "type": "string"
+          },
+          "description": "One-time authorization code from the provider."
+        },
+        {
+          "name": "state",
+          "in": "query",
+          "schema": {
+            "type": "string"
+          },
+          "description": "Anti-forgery state returned by the provider."
+        },
+        {
+          "name": "error",
+          "in": "query",
+          "schema": {
+            "type": "string"
+          },
+          "description": "Provider cancellation or failure code."
+        }
+      ],
+      "get": {
+        "operationId": "completeOAuthLogin",
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Validate the provider callback and start or link a KineGuide session",
+        "responses": {
+          "303": {
+            "description": "Redirect to the fixed web callback with a safe success or error code. A successful login sets the KineGuide refresh cookie.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              },
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me": {
+      "get": {
+        "operationId": "getCurrentUser",
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Get the authenticated account",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteCurrentUser",
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Delete the account and all consent, assessment, token, identity, and session records",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Account and owned records deleted."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/me/auth-identities": {
+      "get": {
+        "operationId": "listAuthIdentities",
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "List social identities connected to the current account",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Connected provider names and connection timestamps; provider subjects and tokens are excluded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "identities"
+                  ],
+                  "properties": {
+                    "identities": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AuthIdentity"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/me/auth-identities/{provider}/start": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/OAuthProvider"
+        }
+      ],
+      "post": {
+        "operationId": "startAuthIdentityLink",
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Start an authenticated social-account linking flow",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Provider authorization URL bound to the authenticated KineGuide user.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OAuthAuthorizationResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/me/auth-identities/{provider}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/OAuthProvider"
+        }
+      ],
+      "delete": {
+        "operationId": "disconnectAuthIdentity",
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Disconnect a social identity when another login method remains",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Social identity disconnected."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/consents/current": {
+      "get": {
+        "operationId": "getCurrentConsent",
+        "tags": [
+          "Consent"
+        ],
+        "summary": "Get the latest consent record",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Latest consent or null.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "consent"
+                  ],
+                  "properties": {
+                    "consent": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Consent"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "revokeCurrentConsent",
+        "tags": [
+          "Consent"
+        ],
+        "summary": "Withdraw active consent",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Active consent records revoked."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/consents": {
+      "post": {
+        "operationId": "recordConsent",
+        "tags": [
+          "Consent"
+        ],
+        "summary": "Record versioned consent choices",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Consent recorded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Consent"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/assessments/latest": {
+      "get": {
+        "operationId": "getLatestAssessment",
+        "tags": [
+          "Assessment"
+        ],
+        "summary": "Get the latest structured assessment",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Latest structured assessment or null; this is not a diagnosis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "assessment"
+                  ],
+                  "properties": {
+                    "assessment": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Assessment"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/assessments": {
+      "post": {
+        "operationId": "saveAssessment",
+        "tags": [
+          "Assessment"
+        ],
+        "summary": "Save structured assessment answers",
+        "description": "Stores bounded structured answers without clinical interpretation or free text.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssessmentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Structured answers captured without evaluation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Assessment"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/health-profile": {
+      "get": {
+        "operationId": "getHealthProfile",
+        "tags": [
+          "Health Profile"
+        ],
+        "summary": "Get the authenticated account's health profile",
+        "description": "Returns the latest account-owned profile or null. Values are self-reported and are not a diagnosis, eligibility decision, or treatment recommendation.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account-owned health profile or null.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "profile"
+                  ],
+                  "properties": {
+                    "profile": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/HealthProfile"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "operationId": "putHealthProfile",
+        "tags": [
+          "Health Profile"
+        ],
+        "summary": "Create or replace the authenticated account's health profile",
+        "description": "Idempotently stores bounded self-reported values for 365 days under health-profile-v1 consent. The profile is not used to personalize the current demo plan or make clinical decisions.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HealthProfileRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Profile created or replaced without evaluation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthProfile"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteHealthProfile",
+        "tags": [
+          "Health Profile"
+        ],
+        "summary": "Delete the authenticated account's health profile",
+        "description": "Idempotently removes the account-owned profile before its retention deadline.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Profile removed or already absent."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/exercises": {
+      "get": {
+        "operationId": "listMovementDemos",
+        "tags": [
+          "Exercises"
+        ],
+        "summary": "List movement demos",
+        "deprecated": true,
+        "description": "Compatibility alias for `/v1/activities`.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Non-prescriptive movement demos pending clinical review.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "exercises"
+                  ],
+                  "properties": {
+                    "exercises": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Exercise"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/educational-clinical-flow/catalog": {
+      "get": {
+        "operationId": "getEducationalClinicalCatalog",
+        "tags": [
+          "Educational Clinical Flow"
+        ],
+        "summary": "Get localized demo-only clinical-flow placeholders",
+        "description": "Requires active prototype consent. Every returned clinical-content record is pending clinical review, demo-only, not for clinical use, and has no reviewer or source claim.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "locale",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "th",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Versioned educational prototype catalog.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EducationalClinicalCatalog"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/educational-clinical-flow/evaluate": {
+      "post": {
+        "operationId": "evaluateEducationalScreening",
+        "tags": [
+          "Educational Clinical Flow"
+        ],
+        "summary": "Evaluate only the non-clinical demo stop placeholder",
+        "description": "This endpoint does not interpret symptoms or make a medical-safety decision. It routes one synthetic placeholder answer to either stop the demo or list pending-review demos.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EducationalScreeningRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Demo-only routing result.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EducationalScreeningResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/exercises/{slug}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ExerciseSlug"
+        }
+      ],
+      "get": {
+        "operationId": "getMovementDemo",
+        "tags": [
+          "Exercises"
+        ],
+        "summary": "Get movement demo metadata",
+        "deprecated": true,
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Movement demo metadata.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Exercise"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/activities": {
+      "get": {
+        "operationId": "listDailyMovementActivities",
+        "tags": [
+          "Activities"
+        ],
+        "summary": "List demo-only daily movement activities",
+        "description": "Lists sitting, standing, sit-to-stand, and walking demonstrations. Pose analysis remains unavailable until an activity-specific method is clinically reviewed.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Daily movement activities pending clinical review.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "activities"
+                  ],
+                  "properties": {
+                    "activities": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Activity"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/activities/{slug}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ExerciseSlug"
+        }
+      ],
+      "get": {
+        "operationId": "getDailyMovementActivity",
+        "tags": [
+          "Activities"
+        ],
+        "summary": "Get daily movement activity metadata",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Demo-only activity metadata and camera protocol.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Activity"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/activity-plan": {
+      "get": {
+        "operationId": "getDemoActivityPlan",
+        "tags": [
+          "Exercises"
+        ],
+        "summary": "Get a seven-day demo activity schedule",
+        "description": "Returns a deterministic exploration schedule using movement demos pending clinical review. It is not personalized, does not use assessment answers, and contains no prescription, dosage, pain score, or treatment guidance.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Non-personalized demo activity schedule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityPlan"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/dashboard": {
+      "get": {
+        "operationId": "getDashboard",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Get a self-recorded activity dashboard",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Self-recorded activity summary; it is not a recovery score.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/sessions": {
+      "get": {
+        "operationId": "listSessions",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "List owned session summaries",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owned session summaries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "sessions"
+                  ],
+                  "properties": {
+                    "sessions": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Session"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createSession",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Start a session summary",
+        "description": "Starts a summary record. Raw camera media is not accepted.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSessionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Session started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/SessionID"
+        }
+      ],
+      "get": {
+        "operationId": "getSession",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Get an owned session summary",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owned session summary.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateSession",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Update an owned session summary",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSessionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session summary updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/sessions/{id}/technical-feedback": {
+      "post": {
+        "operationId": "getTechnicalPoseFeedback",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Get non-clinical technical camera feedback for an owned session",
+        "description": "Sends only pose status and bounded landmark-visibility values to the internal Python service. Raw frames, images, video, landmark coordinates, diagnosis, treatment, automatic dosage, and clinical suitability are excluded and nothing is persisted.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SessionID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TechnicalPoseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Transient technical camera feedback.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TechnicalPoseResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/conversations": {
+      "get": {
+        "operationId": "listConversations",
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "List the authenticated account's conversations",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Conversations ordered by latest activity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "conversations"
+                  ],
+                  "properties": {
+                    "conversations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Conversation"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createConversation",
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "Create a conversation after explicit AI-chat storage consent",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateConversationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Conversation created and retained until user deletion.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/conversations/{id}": {
+      "delete": {
+        "operationId": "deleteConversation",
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "Delete a user-owned conversation and all messages",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ConversationID"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Conversation and messages deleted."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/conversations/{id}/messages": {
+      "get": {
+        "operationId": "listConversationMessages",
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "List retained messages in a user-owned conversation",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ConversationID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Messages in chronological order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "messages"
+                  ],
+                  "properties": {
+                    "messages": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ConversationMessage"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "sendConversationMessage",
+        "tags": [
+          "Conversations"
+        ],
+        "summary": "Generate and persist one user/assistant exchange",
+        "description": "Requires explicit AI-chat storage consent. Requests to view movement demonstrations are answered deterministically from the pending-review educational catalog without selecting an exercise for a symptom or calling the AI provider. Other messages use the internal AI dependency; if it is unavailable, neither the submitted message nor an assistant response is persisted.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ConversationID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendConversationMessageRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The persisted user and assistant messages.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "messages"
+                  ],
+                  "properties": {
+                    "messages": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "items": {
+                        "$ref": "#/components/schemas/ConversationMessage"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "parameters": {
+      "ExerciseSlug": {
+        "name": "slug",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "maxLength": 80
+        }
+      },
+      "SessionID": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "ConversationID": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "OAuthProvider": {
+        "name": "provider",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "google",
+            "facebook"
+          ]
+        }
+      }
+    },
+    "responses": {
+      "Health": {
+        "description": "Process is alive.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/HealthResponse"
+            }
+          }
+        }
+      },
+      "SystemStatus": {
+        "description": "Current dependency states.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/SystemStatusResponse"
+            }
+          }
+        }
+      },
+      "Error": {
+        "description": "Safe error envelope.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "HealthResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "service",
+          "version"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok"
+          },
+          "service": {
+            "type": "string",
+            "const": "api-go"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "DependencyStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "status",
+          "latency_ms"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unavailable"
+            ]
+          },
+          "latency_ms": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "SystemStatusResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "service",
+          "version",
+          "dependencies"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded"
+            ]
+          },
+          "service": {
+            "type": "string",
+            "const": "api-go"
+          },
+          "version": {
+            "type": "string"
+          },
+          "dependencies": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "postgres",
+              "ai_python"
+            ],
+            "properties": {
+              "postgres": {
+                "$ref": "#/components/schemas/DependencyStatus"
+              },
+              "ai_python": {
+                "$ref": "#/components/schemas/DependencyStatus"
+              }
+            }
+          }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "email",
+          "password",
+          "display_name"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          },
+          "password": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 128,
+            "writeOnly": true
+          },
+          "display_name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "writeOnly": true
+          }
+        }
+      },
+      "User": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "email",
+          "display_name",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AuthResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "access_token",
+          "expires_in",
+          "user"
+        ],
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "expires_in": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Access-token lifetime in seconds."
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        }
+      },
+      "OAuthProviderAvailability": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "provider",
+          "enabled"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "google",
+              "facebook"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AuthIdentity": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "provider",
+          "created_at"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "google",
+              "facebook"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "OAuthAuthorizationResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "authorization_url"
+        ],
+        "properties": {
+          "authorization_url": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      },
+      "ConsentRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "camera_processing",
+          "session_summary_storage",
+          "ai_chat_storage",
+          "research_use"
+        ],
+        "properties": {
+          "camera_processing": {
+            "type": "boolean"
+          },
+          "session_summary_storage": {
+            "type": "boolean"
+          },
+          "ai_chat_storage": {
+            "type": "boolean",
+            "description": "Explicit consent to retain account-scoped AI chat until the user deletes the conversation or account."
+          },
+          "research_use": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Consent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "policy_version",
+          "camera_processing",
+          "session_summary_storage",
+          "ai_chat_storage",
+          "research_use",
+          "accepted_at",
+          "revoked_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "policy_version": {
+            "type": "string"
+          },
+          "camera_processing": {
+            "type": "boolean"
+          },
+          "session_summary_storage": {
+            "type": "boolean"
+          },
+          "ai_chat_storage": {
+            "type": "boolean"
+          },
+          "research_use": {
+            "type": "boolean"
+          },
+          "accepted_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revoked_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "AssessmentRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "concern_area",
+          "duration_band",
+          "daily_impact",
+          "goal"
+        ],
+        "properties": {
+          "concern_area": {
+            "type": "string",
+            "enum": [
+              "lower_back",
+              "knee",
+              "shoulder",
+              "general_mobility",
+              "prefer_not_to_say"
+            ]
+          },
+          "duration_band": {
+            "type": "string",
+            "enum": [
+              "lt_week",
+              "one_to_four_weeks",
+              "gt_four_weeks",
+              "unsure"
+            ]
+          },
+          "daily_impact": {
+            "type": "string",
+            "enum": [
+              "none",
+              "some",
+              "much",
+              "prefer_not_to_say"
+            ]
+          },
+          "goal": {
+            "type": "string",
+            "enum": [
+              "understand",
+              "camera_demo",
+              "track_activity"
+            ]
+          }
+        }
+      },
+      "Assessment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "concern_area",
+          "duration_band",
+          "daily_impact",
+          "goal",
+          "status",
+          "created_at",
+          "retention_until"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "concern_area": {
+            "type": "string",
+            "enum": [
+              "lower_back",
+              "knee",
+              "shoulder",
+              "general_mobility",
+              "prefer_not_to_say"
+            ]
+          },
+          "duration_band": {
+            "type": "string",
+            "enum": [
+              "lt_week",
+              "one_to_four_weeks",
+              "gt_four_weeks",
+              "unsure"
+            ]
+          },
+          "daily_impact": {
+            "type": "string",
+            "enum": [
+              "none",
+              "some",
+              "much",
+              "prefer_not_to_say"
+            ]
+          },
+          "goal": {
+            "type": "string",
+            "enum": [
+              "understand",
+              "camera_demo",
+              "track_activity"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "const": "captured_not_evaluated"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "retention_until": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "HealthProfileRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "birth_date",
+          "sex",
+          "height_cm",
+          "weight_kg",
+          "track_weight",
+          "care_areas",
+          "recent_injury",
+          "clinician_managed",
+          "assistive_device",
+          "warning_signs",
+          "goals",
+          "activity_level",
+          "preferred_time",
+          "equipment",
+          "camera_preference",
+          "activity_notifications",
+          "notes",
+          "profile_storage_consent"
+        ],
+        "properties": {
+          "birth_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Self-reported birth date used to display age only."
+          },
+          "sex": {
+            "type": "string",
+            "enum": [
+              "female",
+              "male",
+              "unspecified"
+            ],
+            "description": "Optional self-description; unspecified is always available."
+          },
+          "height_cm": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 300,
+            "description": "Self-reported height in centimetres."
+          },
+          "weight_kg": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 500,
+            "description": "Self-reported weight in kilograms."
+          },
+          "track_weight": {
+            "type": "boolean",
+            "description": "Preference to keep the current weight available for later review; no weight-history series is created."
+          },
+          "care_areas": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "lower_back",
+                "knee",
+                "shoulder",
+                "general_mobility",
+                "prefer_not_to_say"
+              ]
+            }
+          },
+          "recent_injury": {
+            "type": "boolean",
+            "description": "Self-reported recent injury; not interpreted by the API."
+          },
+          "clinician_managed": {
+            "type": "boolean",
+            "description": "Whether a professional has previously managed the user's movement concern."
+          },
+          "assistive_device": {
+            "type": "string",
+            "enum": [
+              "none",
+              "cane",
+              "walker",
+              "wheelchair",
+              "other"
+            ]
+          },
+          "warning_signs": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "description": "Self-reported current concerns. `none` must not be combined with another value; the API stores but does not interpret these answers.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "chest_pain",
+                "shortness_of_breath",
+                "dizziness_or_fainting",
+                "weakness_or_severe_fatigue",
+                "severe_pain",
+                "none"
+              ]
+            }
+          },
+          "goals": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "strength",
+                "balance_fall_prevention",
+                "flexibility",
+                "daily_activity",
+                "progress"
+              ]
+            }
+          },
+          "activity_level": {
+            "type": "string",
+            "enum": [
+              "low",
+              "moderate",
+              "regular"
+            ]
+          },
+          "preferred_time": {
+            "type": "string",
+            "enum": [
+              "morning",
+              "afternoon",
+              "evening"
+            ]
+          },
+          "equipment": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "description": "`none` must not be combined with another value.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "chair",
+                "mat",
+                "resistance_band",
+                "none"
+              ]
+            }
+          },
+          "camera_preference": {
+            "type": "string",
+            "enum": [
+              "front",
+              "rear"
+            ],
+            "description": "Browser-camera facing preference only; no media is uploaded or stored."
+          },
+          "activity_notifications": {
+            "type": "boolean",
+            "description": "Stored notification preference only; saving it does not request browser permission or schedule a notification."
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "Optional user-entered context. This may contain health information and is never sent to the AI service."
+          },
+          "profile_storage_consent": {
+            "type": "boolean",
+            "const": true,
+            "description": "Explicit health-profile-v1 consent to retain this account-owned profile for up to 365 days."
+          }
+        }
+      },
+      "HealthProfile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "birth_date",
+          "sex",
+          "height_cm",
+          "weight_kg",
+          "track_weight",
+          "care_areas",
+          "recent_injury",
+          "clinician_managed",
+          "assistive_device",
+          "warning_signs",
+          "goals",
+          "activity_level",
+          "preferred_time",
+          "equipment",
+          "camera_preference",
+          "activity_notifications",
+          "notes",
+          "status",
+          "consent_version",
+          "consented_at",
+          "created_at",
+          "updated_at",
+          "retention_until"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "birth_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "sex": {
+            "type": "string",
+            "enum": [
+              "female",
+              "male",
+              "unspecified"
+            ]
+          },
+          "height_cm": {
+            "type": "number",
+            "description": "Centimetres."
+          },
+          "weight_kg": {
+            "type": "number",
+            "description": "Kilograms."
+          },
+          "track_weight": {
+            "type": "boolean"
+          },
+          "care_areas": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "lower_back",
+                "knee",
+                "shoulder",
+                "general_mobility",
+                "prefer_not_to_say"
+              ]
+            }
+          },
+          "recent_injury": {
+            "type": "boolean"
+          },
+          "clinician_managed": {
+            "type": "boolean"
+          },
+          "assistive_device": {
+            "type": "string",
+            "enum": [
+              "none",
+              "cane",
+              "walker",
+              "wheelchair",
+              "other"
+            ]
+          },
+          "warning_signs": {
+            "type": "array",
+            "description": "Stored self-report without interpretation.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "chest_pain",
+                "shortness_of_breath",
+                "dizziness_or_fainting",
+                "weakness_or_severe_fatigue",
+                "severe_pain",
+                "none"
+              ]
+            }
+          },
+          "goals": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "strength",
+                "balance_fall_prevention",
+                "flexibility",
+                "daily_activity",
+                "progress"
+              ]
+            }
+          },
+          "activity_level": {
+            "type": "string",
+            "enum": [
+              "low",
+              "moderate",
+              "regular"
+            ]
+          },
+          "preferred_time": {
+            "type": "string",
+            "enum": [
+              "morning",
+              "afternoon",
+              "evening"
+            ]
+          },
+          "equipment": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "chair",
+                "mat",
+                "resistance_band",
+                "none"
+              ]
+            }
+          },
+          "camera_preference": {
+            "type": "string",
+            "enum": [
+              "front",
+              "rear"
+            ]
+          },
+          "activity_notifications": {
+            "type": "boolean"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "status": {
+            "type": "string",
+            "const": "captured_not_evaluated"
+          },
+          "consent_version": {
+            "type": "string",
+            "const": "health-profile-v1"
+          },
+          "consented_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "retention_until": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Activity": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "slug",
+          "title_th",
+          "title_en",
+          "category",
+          "kind",
+          "required_view",
+          "measurement_mode",
+          "review_status",
+          "demo_only",
+          "not_for_clinical_use",
+          "analysis_available"
+        ],
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title_th": {
+            "type": "string"
+          },
+          "title_en": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "sitting",
+              "standing",
+              "transition",
+              "walking"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "static_posture",
+              "transition",
+              "gait"
+            ]
+          },
+          "required_view": {
+            "type": "string",
+            "enum": [
+              "front",
+              "side",
+              "full_body"
+            ]
+          },
+          "measurement_mode": {
+            "type": "string",
+            "enum": [
+              "observation",
+              "hold_duration",
+              "manual_cycles"
+            ]
+          },
+          "review_status": {
+            "type": "string",
+            "const": "pending_clinical_review"
+          },
+          "demo_only": {
+            "type": "boolean",
+            "const": true
+          },
+          "not_for_clinical_use": {
+            "type": "boolean",
+            "const": true
+          },
+          "analysis_available": {
+            "type": "boolean",
+            "const": false
+          }
+        }
+      },
+      "Exercise": {
+        "deprecated": true,
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Activity"
+          }
+        ]
+      },
+      "ClinicalReviewStatus": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "pending_clinical_review",
+          "approved",
+          "rejected",
+          "archived"
+        ]
+      },
+      "ClinicalMetadata": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version",
+          "locale",
+          "reviewStatus",
+          "demoOnly",
+          "notForClinicalUse",
+          "reviewedBy",
+          "reviewedAt",
+          "sourceReferences",
+          "lastUpdatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "th",
+              "en"
+            ]
+          },
+          "reviewStatus": {
+            "$ref": "#/components/schemas/ClinicalReviewStatus"
+          },
+          "demoOnly": {
+            "type": "boolean",
+            "const": true
+          },
+          "notForClinicalUse": {
+            "type": "boolean",
+            "const": true
+          },
+          "reviewedBy": {
+            "type": "null",
+            "description": "Remains null while pending clinical review."
+          },
+          "reviewedAt": {
+            "type": "null",
+            "description": "Remains null while pending clinical review."
+          },
+          "sourceReferences": {
+            "type": "array",
+            "maxItems": 0,
+            "items": {
+              "type": "string"
+            }
+          },
+          "lastUpdatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ScreeningOption": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "ScreeningQuestion": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ClinicalMetadata"
+          },
+          {
+            "type": "object",
+            "required": [
+              "prompt",
+              "options"
+            ],
+            "properties": {
+              "prompt": {
+                "type": "string"
+              },
+              "options": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "$ref": "#/components/schemas/ScreeningOption"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "RedFlagPlaceholder": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ClinicalMetadata"
+          },
+          {
+            "type": "object",
+            "required": [
+              "triggerOptionId",
+              "label"
+            ],
+            "properties": {
+              "triggerOptionId": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "EducationalExercise": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ClinicalMetadata"
+          },
+          {
+            "type": "object",
+            "required": [
+              "slug",
+              "title",
+              "description"
+            ],
+            "properties": {
+              "slug": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "ClinicalPlaceholder": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ClinicalMetadata"
+          },
+          {
+            "type": "object",
+            "required": [
+              "label"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "triggerOptionId": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "ClinicalReference": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ClinicalMetadata"
+          },
+          {
+            "type": "object",
+            "required": [
+              "title",
+              "url"
+            ],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uri"
+              }
+            }
+          }
+        ]
+      },
+      "EducationalClinicalCatalog": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reviewWorkflow",
+          "screeningQuestions",
+          "redFlags",
+          "exercises",
+          "contraindications",
+          "stopConditions",
+          "clinicalReferences"
+        ],
+        "properties": {
+          "reviewWorkflow": {
+            "type": "array",
+            "minItems": 5,
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/ClinicalReviewStatus"
+            }
+          },
+          "screeningQuestions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScreeningQuestion"
+            }
+          },
+          "redFlags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RedFlagPlaceholder"
+            }
+          },
+          "exercises": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EducationalExercise"
+            }
+          },
+          "contraindications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClinicalPlaceholder"
+            }
+          },
+          "stopConditions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClinicalPlaceholder"
+            }
+          },
+          "clinicalReferences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClinicalReference"
+            }
+          }
+        }
+      },
+      "ScreeningAnswer": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "questionId",
+          "optionId"
+        ],
+        "properties": {
+          "questionId": {
+            "type": "string"
+          },
+          "optionId": {
+            "type": "string"
+          }
+        }
+      },
+      "EducationalScreeningRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "locale",
+          "answers"
+        ],
+        "properties": {
+          "locale": {
+            "type": "string",
+            "enum": [
+              "th",
+              "en"
+            ]
+          },
+          "answers": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/ScreeningAnswer"
+            }
+          }
+        }
+      },
+      "EducationalScreeningResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "outcome",
+          "message",
+          "demoOnly",
+          "notForClinicalUse",
+          "exercises"
+        ],
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "stopped_demo_placeholder",
+              "demo_exercises_available"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "demoOnly": {
+            "type": "boolean",
+            "const": true
+          },
+          "notForClinicalUse": {
+            "type": "boolean",
+            "const": true
+          },
+          "exercises": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EducationalExercise"
+            }
+          }
+        }
+      },
+      "ActivityPlanDay": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "day",
+          "activities",
+          "exercises"
+        ],
+        "properties": {
+          "day": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "activities": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/Activity"
+            }
+          },
+          "exercises": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/Exercise"
+            }
+          }
+        }
+      },
+      "ActivityPlan": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "plan_type",
+          "review_status",
+          "personalized",
+          "duration_days",
+          "days"
+        ],
+        "properties": {
+          "plan_type": {
+            "type": "string",
+            "const": "demo_exploration"
+          },
+          "review_status": {
+            "type": "string",
+            "const": "pending_clinical_review"
+          },
+          "personalized": {
+            "type": "boolean",
+            "const": false,
+            "description": "This schedule is not selected from assessment or health information."
+          },
+          "duration_days": {
+            "type": "integer",
+            "const": 7
+          },
+          "days": {
+            "type": "array",
+            "minItems": 7,
+            "maxItems": 7,
+            "items": {
+              "$ref": "#/components/schemas/ActivityPlanDay"
+            }
+          }
+        }
+      },
+      "CreateSessionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "camera_used"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "activity_slug"
+            ]
+          },
+          {
+            "required": [
+              "exercise_slug"
+            ]
+          }
+        ],
+        "properties": {
+          "activity_slug": {
+            "type": "string",
+            "description": "Preferred daily movement activity identifier."
+          },
+          "exercise_slug": {
+            "type": "string",
+            "deprecated": true,
+            "description": "Compatibility alias for activity_slug."
+          },
+          "camera_used": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TechnicalPoseRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pose_status",
+          "landmark_visibility"
+        ],
+        "properties": {
+          "pose_status": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "loading_model",
+              "ready",
+              "adjust_camera",
+              "no_pose",
+              "multiple_poses",
+              "unsupported_activity",
+              "unsupported_exercise",
+              "unavailable",
+              "error"
+            ]
+          },
+          "landmark_visibility": {
+            "type": "array",
+            "maxItems": 33,
+            "description": "Derived visibility scores only; coordinates and raw media are forbidden.",
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        }
+      },
+      "TechnicalPoseResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "movement_phase",
+          "repetition_count",
+          "confidence_score",
+          "camera_feedback"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "completed"
+          },
+          "movement_phase": {
+            "type": "string",
+            "const": "unavailable"
+          },
+          "repetition_count": {
+            "type": "null"
+          },
+          "confidence_score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "camera_feedback": {
+            "type": "string",
+            "enum": [
+              "waiting_for_camera",
+              "camera_ready",
+              "adjust_camera",
+              "multiple_people_detected",
+              "unsupported_activity",
+              "unsupported_exercise",
+              "technical_analysis_unavailable"
+            ]
+          }
+        }
+      },
+      "UpdateSessionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "elapsed_seconds"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "manual_cycles"
+            ]
+          },
+          {
+            "required": [
+              "manual_repetitions"
+            ]
+          }
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "completed",
+              "stopped"
+            ]
+          },
+          "manual_cycles": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Self-recorded cycles for transition activities; zero for observation-only activities."
+          },
+          "manual_repetitions": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "deprecated": true,
+            "description": "Compatibility alias for manual_cycles."
+          },
+          "elapsed_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 86400
+          },
+          "posture_summary": {
+            "description": "Compact aggregate metrics from in-browser personal calibration and debounce.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PostureSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "PostureSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Compact seated posture duration and event aggregates. Raw frames, videos, and landmark streams are never stored.",
+        "required": [
+          "good_alignment_seconds",
+          "needs_adjustment_seconds",
+          "unassessed_seconds",
+          "alert_count",
+          "break_count",
+          "framing_mode",
+          "method_version"
+        ],
+        "properties": {
+          "good_alignment_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 86400
+          },
+          "needs_adjustment_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 86400
+          },
+          "unassessed_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 86400
+          },
+          "alert_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "break_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "framing_mode": {
+            "type": "string",
+            "enum": [
+              "upper_body",
+              "full_torso"
+            ]
+          },
+          "method_version": {
+            "type": "string",
+            "const": "seated-baseline-v1"
+          }
+        }
+      },
+      "Session": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Minimal session summary. Raw camera media, frames, recordings, and landmarks are never stored.",
+        "required": [
+          "id",
+          "activity_slug",
+          "activity_kind",
+          "measurement_mode",
+          "manual_cycles",
+          "exercise_slug",
+          "camera_used",
+          "status",
+          "manual_repetitions",
+          "elapsed_seconds",
+          "posture_summary",
+          "started_at",
+          "completed_at",
+          "retention_until"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "activity_slug": {
+            "type": "string"
+          },
+          "activity_kind": {
+            "type": "string",
+            "enum": [
+              "static_posture",
+              "transition",
+              "gait"
+            ]
+          },
+          "measurement_mode": {
+            "type": "string",
+            "enum": [
+              "observation",
+              "hold_duration",
+              "manual_cycles"
+            ]
+          },
+          "manual_cycles": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "exercise_slug": {
+            "type": "string",
+            "deprecated": true,
+            "description": "Compatibility alias for activity_slug."
+          },
+          "camera_used": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "completed",
+              "stopped"
+            ]
+          },
+          "manual_repetitions": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "deprecated": true,
+            "description": "Compatibility alias for manual_cycles."
+          },
+          "elapsed_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 86400
+          },
+          "posture_summary": {
+            "description": "Compact aggregate metrics from in-browser personal calibration and debounce, or null if uncalibrated.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PostureSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "retention_until": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Dashboard": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "completed_sessions",
+          "current_streak",
+          "total_seconds",
+          "recent_sessions"
+        ],
+        "properties": {
+          "completed_sessions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "current_streak": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Sum of self-recorded session time in seconds."
+          },
+          "recent_sessions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Session"
+            }
+          }
+        }
+      },
+      "CreateConversationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "locale"
+        ],
+        "properties": {
+          "locale": {
+            "type": "string",
+            "enum": [
+              "th",
+              "en"
+            ]
+          }
+        }
+      },
+      "SendConversationMessageRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        }
+      },
+      "Conversation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "locale",
+          "created_at",
+          "updated_at",
+          "retention_policy"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "th",
+              "en"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "retention_policy": {
+            "type": "string",
+            "enum": [
+              "until_deleted"
+            ],
+            "description": "The conversation remains stored until its owner deletes the conversation or account."
+          }
+        }
+      },
+      "ConversationMessage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "conversation_id",
+          "role",
+          "content",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "conversation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "message",
+              "details",
+              "request_id"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              },
+              "details": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": true
+              },
+              "request_id": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

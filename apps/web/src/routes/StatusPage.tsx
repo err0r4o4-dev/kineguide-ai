@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Activity, Bot, Database, Globe2, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { LogoMark } from '@/components/LogoMark'
+import { changeAppLanguage } from '@/lib/i18n'
 import { getSystemStatus } from '@/services/system'
 
 type CardState = 'ok' | 'unavailable' | 'unknown'
@@ -28,9 +30,11 @@ export function StatusCard({ label, state, icon }: StatusCardProps) {
         : 'bg-slate-100 text-slate-600'
 
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <article className="kg-card kg-card-interactive p-5 sm:p-6">
       <div className="flex items-start justify-between gap-4">
-        <span className="rounded-xl bg-teal-50 p-3 text-teal-700">{icon}</span>
+        <span className="rounded-xl bg-[var(--color-kg-night)] p-3 text-[var(--color-kg-accent)]">
+          {icon}
+        </span>
         <span
           className={`rounded-full px-3 py-1 text-xs font-semibold ${color}`}
         >
@@ -52,21 +56,18 @@ export function StatusPage() {
 
   const toggleLanguage = () => {
     const language = i18n.resolvedLanguage === 'th' ? 'en' : 'th'
-    void i18n.changeLanguage(language)
-    document.documentElement.lang = language
+    changeAppLanguage(language)
   }
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,#ccfbf1,transparent_36%)]">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-6 sm:px-8">
+    <div className="kg-landing-page min-h-screen">
+      <header className="kg-content-width flex items-center justify-between border-b border-white/70 py-5">
         <div className="flex items-center gap-3 font-semibold text-slate-900">
-          <span className="grid size-10 place-items-center rounded-xl bg-teal-700 text-white">
-            K
-          </span>
+          <LogoMark />
           KineGuide AI
         </div>
         <button
-          className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-50"
+          className="kg-button-secondary"
           onClick={toggleLanguage}
           type="button"
         >
@@ -74,10 +75,12 @@ export function StatusPage() {
         </button>
       </header>
 
-      <main className="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8 sm:pt-16">
+      <main className="kg-content-width pb-16 pt-10 sm:pt-16">
         <div className="max-w-2xl">
-          <p className="font-medium text-teal-700">KineGuide AI</p>
-          <h1 className="mt-2 text-4xl font-semibold tracking-tight text-slate-950 sm:text-5xl">
+          <p className="inline-flex rounded-full border border-teal-100 bg-white/75 px-3 py-1 text-sm font-bold text-teal-800">
+            KineGuide AI
+          </p>
+          <h1 className="mt-2 text-4xl font-bold leading-tight tracking-[-0.03em] text-slate-950 sm:text-5xl">
             {t('status')}
           </h1>
           <p className="mt-4 text-lg text-slate-600">{t('subtitle')}</p>

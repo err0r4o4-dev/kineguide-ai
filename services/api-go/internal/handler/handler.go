@@ -2,23 +2,43 @@ package handler
 
 import (
 	"context"
+	_ "embed"
 	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/kineguide-ai/kineguide-ai/services/api-go/internal/client/ai"
 	"github.com/kineguide-ai/kineguide-ai/services/api-go/internal/config"
 	appmiddleware "github.com/kineguide-ai/kineguide-ai/services/api-go/internal/middleware"
+	"github.com/kineguide-ai/kineguide-ai/services/api-go/internal/oauthprovider"
+	"github.com/kineguide-ai/kineguide-ai/services/api-go/internal/product"
+	"github.com/kineguide-ai/kineguide-ai/services/api-go/internal/security"
 )
+
+const apiV1Prefix = "/v1"
 
 type Pinger interface {
 	Ping(context.Context) error
 }
 
+type ChatResponder interface {
+	Respond(context.Context, ai.ChatRequest) (ai.ChatResponse, error)
+}
+
+type TechnicalPoseResponder interface {
+	TechnicalPoseFeedback(context.Context, ai.TechnicalPoseRequest) (ai.TechnicalPoseResponse, error)
+}
+
 type Dependencies struct {
-	Database Pinger
-	AI       Pinger
+	Database       Pinger
+	AI             Pinger
+	ChatAI         ChatResponder
+	TechnicalAI    TechnicalPoseResponder
+	Store          product.Store
+	Signer         *security.TokenSigner
+	OAuthProviders map[string]oauthprovider.Provider
 }
 
 type HealthResponse struct {
@@ -57,11 +77,12 @@ func NewRouter(cfg config.Config, dependencies Dependencies, logger *slog.Logger
 		c.JSON(http.StatusOK, HealthResponse{Status: "ok", Service: "api-go", Version: cfg.Version})
 	}
 	router.GET("/health", health)
-	router.GET("/api/v1/health", health)
+	router.GET(apiV1Prefix+"/health", health)
 	router.GET("/ready", readinessHandler(cfg.Version, dependencies))
-	router.GET("/api/v1/system/status", systemStatusHandler(cfg.Version, dependencies))
+	router.GET(apiV1Prefix+"/system/status", systemStatusHandler(cfg.Version, dependencies))
 	router.GET("/openapi.json", openAPIHandler)
 	router.GET("/docs", docsHandler)
+	registerProductRoutes(router, cfg, dependencies.Store, dependencies.Signer, dependencies.OAuthProviders, dependencies.ChatAI, dependencies.TechnicalAI, logger)
 	return router
 }
 
@@ -116,21 +137,21 @@ func openAPIHandler(c *gin.Context) {
 }
 
 func docsHandler(c *gin.Context) {
-	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(swaggerHTML))
+	c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(apiReferenceHTML))
 }
 
-const swaggerHTML = `<!doctype html><html><head><meta charset="utf-8"><title>KineGuide API Docs</title>
-<link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css"></head>
-<body><div id="swagger-ui"></div><script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
-<script>SwaggerUIBundle({url:'/openapi.json',dom_id:'#swagger-ui',deepLinking:true});</script></body></html>`
+const apiReferenceHTML = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KineGuide AI API Reference</title>
+</head>
+<body>
+  <script id="api-reference" data-url="/openapi.json"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
+</body>
+</html>`
 
-const openAPIDocument = `{
-  "openapi": "3.1.0",
-  "info": {"title": "KineGuide AI Main API", "version": "0.1.0"},
-  "paths": {
-    "/health": {"get": {"responses": {"200": {"description": "Service is alive"}}}},
-    "/ready": {"get": {"responses": {"200": {"description": "Dependencies are ready"}, "503": {"description": "A dependency is unavailable"}}}},
-    "/api/v1/health": {"get": {"responses": {"200": {"description": "Versioned service health"}}}},
-    "/api/v1/system/status": {"get": {"responses": {"200": {"description": "Individual dependency states"}}}}
-  }
-}`
+//go:embed openapi.json
+var openAPIDocument string
